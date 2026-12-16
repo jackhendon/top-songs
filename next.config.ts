@@ -59,7 +59,7 @@ const nextConfig: NextConfig = {
         // 404s because the slug is not an artist. Add to this list when adding a
         // top-level route.
         source:
-          "/:slug((?!directory|faq|privacy|profile|api|artist|daily|higher-lower|ingest|_next|favicon|robots|sitemap).+)",
+          "/:slug((?!directory|faq|privacy|profile|api|artist|daily|higher-lower|ingest|_next|favicon|robots|sitemap|opengraph-image).+)",
         destination: "/artist/:slug",
         permanent: true,
       },

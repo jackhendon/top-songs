@@ -15,6 +15,13 @@ export const metadata: Metadata = {
   description:
     "Does this song have more Spotify streams than the last? Build a streak across 1,750 of the most-played tracks ever. Free, unlimited, no sign-up.",
   alternates: { canonical: "/higher-lower" },
+  openGraph: {
+    siteName: "Top Songs",
+    type: "website",
+    url: "/higher-lower",
+    title: "Higher or Lower: Spotify Streams",
+    description: "Does this song have more Spotify streams than the last? Build a streak across the most-played tracks ever.",
+  },
 };
 
 const FAQ = [
