@@ -39,7 +39,9 @@ export default function ArtistNotes({
   return (
     <section className="notes">
       <div className="notes-block">
-        <h1 className="notes-h1">{name} Top Songs Quiz</h1>
+        <h1 className="notes-h1">
+          {possessive(name)} Most Streamed Songs: Top 10 Quiz
+        </h1>
         <p className="notes-p">
           Guess {possessive(name)} ten most-streamed songs on Spotify in as few
           guesses as you can. Every answer is ranked by estimated Spotify
