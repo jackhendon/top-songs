@@ -36,7 +36,7 @@ I treated this as a product, not a weekend demo. Most of the interesting work ca
 - Spotify Web API for artist metadata and images; [Kworb](https://kworb.net) for stream counts, parsed with Cheerio
 - `string-similarity` for forgiving song-title matching (ignores "feat.", remaster tags, punctuation and so on)
 - PostHog for cookieless product analytics
-- GitHub Actions for the weekly data refresh, which commits the new snapshot and triggers a deploy
+- Deployed on Vercel; GitHub Actions runs the weekly data refresh, which commits the new snapshot and triggers a deploy
 
 ## Project layout
 
