@@ -55,6 +55,12 @@ export default function Footer() {
           >
             Artist Directory
           </Link>
+          <Link prefetch={false}
+            href="/genre"
+            className="underline underline-offset-2 hover:text-text-secondary transition-colors"
+          >
+            Genres
+          </Link>
           <a
             href="https://buymeacoffee.com/topsongs"
             target="_blank"

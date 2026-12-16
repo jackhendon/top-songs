@@ -1,6 +1,7 @@
 import { MetadataRoute } from "next";
 import { DIRECTORY_ARTISTS, assertAllSlugsRoutable } from "@/lib/slugValidation";
 import { getArtistSnapshot, hasStats } from "@/lib/artistSnapshot";
+import { ALL_GENRES } from "@/lib/genres";
 
 const baseUrl =
   process.env.NEXT_PUBLIC_BASE_URL || "https://www.topsongs.io";
@@ -60,6 +61,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
       lastModified,
       priority: 0.8,
     },
+    // Genre hubs: the second crawl path into the artist pages, and the pages
+    // most likely to answer "biggest <genre> artists" style queries.
+    {
+      url: `${baseUrl}/genre`,
+      priority: 0.7,
+    },
+    ...ALL_GENRES.map((genre) => ({
+      url: `${baseUrl}/genre/${genre.slug}`,
+      priority: 0.6,
+    })),
     {
       url: `${baseUrl}/faq`,
       lastModified,

@@ -9,6 +9,7 @@ import {
   isKnownArtistSlug,
 } from "@/lib/artistSnapshot";
 import { getRelatedArtists } from "@/lib/relatedArtists";
+import { genreLinksForTags } from "@/lib/genres";
 import { getArtistMetadata } from "@/lib/getArtistMetadata";
 import {
   aboutParagraph,
@@ -149,6 +150,7 @@ export default async function ArtistPage({ params }: PageProps) {
   const stats = statsParagraph(facts);
   const faq = buildFaq(facts);
   const related = getRelatedArtists(slug);
+  const genreLinks = genreLinksForTags(facts.genres).slice(0, 3);
 
   return (
     <>
@@ -292,6 +294,23 @@ export default async function ArtistPage({ params }: PageProps) {
                 </Link>
               ))}
             </div>
+            {genreLinks.length > 0 && (
+              <p className="text-xs text-text-faint font-sans">
+                More in{" "}
+                {genreLinks.map((g, i) => (
+                  <span key={g.slug}>
+                    {i > 0 && ", "}
+                    <Link prefetch={false}
+                      href={`/genre/${g.slug}`}
+                      className="underline underline-offset-2 text-mustard dark:text-mint"
+                    >
+                      {g.label}
+                    </Link>
+                  </span>
+                ))}
+                .
+              </p>
+            )}
             <p className="text-xs text-text-faint font-sans">
               Or{" "}
               <Link prefetch={false}
