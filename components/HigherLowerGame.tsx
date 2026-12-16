@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Check, RotateCcw, Share2, X } from "lucide-react";
 import type { HLTrack } from "@/lib/higherLower";
@@ -10,7 +10,10 @@ import {
   trackHigherLowerEnd,
   trackHigherLowerStart,
   trackShare,
+  trackChallengeResult,
 } from "@/lib/analytics";
+import { compareToChallenge, readChallenge, type Challenge } from "@/lib/challenge";
+import ChallengeBanner from "@/components/ChallengeBanner";
 
 type Status = "playing" | "revealed" | "over";
 
@@ -110,6 +113,37 @@ export default function HigherLowerGame({
     // Only once, on the first playable render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
+
+  // A friend's score from a shared link. Daily links only count on the same
+  // puzzle; unlimited streaks have no ceiling worth enforcing beyond sanity.
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const challengeTracked = useRef(false);
+
+  useEffect(() => {
+    setChallenge(
+      readChallenge({
+        max: mode === "daily" ? initialChain.length - 1 : 1000,
+        puzzleNumber: mode === "daily" ? puzzleNumber : undefined,
+      }),
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    // A restored daily is a game finished before this visit, not a response
+    // to the challenge, so it is shown but not counted.
+    if (status !== "over" || restored || !challenge || challengeTracked.current) return;
+    challengeTracked.current = true;
+    trackChallengeResult({
+      mode: mode === "daily" ? "daily" : "higher-lower",
+      score: streak,
+      challengeScore: challenge.score,
+      outcome: compareToChallenge(streak, challenge),
+    });
+  }, [status, restored, challenge, streak, mode]);
+
+  const challengeSubject = mode === "daily" ? `Daily #${puzzleNumber}` : "Higher or Lower";
+  const formatStreak = (n: number) => `a streak of ${n}`;
 
   const known = chain[index];
   const unknown = chain[index + 1];
@@ -220,6 +254,15 @@ export default function HigherLowerGame({
   if (status === "over") {
     return (
       <div className="card p-6 sm:p-8 space-y-5 text-center">
+        {challenge && (
+          <ChallengeBanner
+            challenge={challenge}
+            format={formatStreak}
+            subject={challengeSubject}
+            finalScore={streak}
+          />
+        )}
+
         <div>
           <p className="text-sm text-text-muted font-sans">
             {restored
@@ -287,6 +330,14 @@ export default function HigherLowerGame({
   // --- playing ---
   return (
     <div className="space-y-3">
+      {challenge && (
+        <ChallengeBanner
+          challenge={challenge}
+          format={formatStreak}
+          subject={challengeSubject}
+        />
+      )}
+
       <div className="flex items-center justify-between px-1">
         <p className="text-xs uppercase tracking-wide text-text-muted font-sans font-medium">
           {mode === "daily" ? `Daily #${puzzleNumber}` : "Unlimited"}

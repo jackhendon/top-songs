@@ -1,5 +1,5 @@
 import posthog from "posthog-js";
-import { SHARE_REF_PARAM, SHARE_REF_VALUE } from "./share";
+import { SHARE_REF_PARAM, SHARE_REF_VALUE, SHARE_SCORE_PARAM } from "./share";
 
 const OPT_OUT_KEY = "analytics-opt-out";
 const VISITOR_KEY = "top-songs-visitor";
@@ -251,7 +251,14 @@ function trackShareArrival() {
   try {
     const params = new URLSearchParams(window.location.search);
     if (params.get(SHARE_REF_PARAM) !== SHARE_REF_VALUE) return;
-    capture("share_arrival", { landing_path: window.location.pathname });
+    // challenge_score: the sender's score carried by the link (absent on
+    // links shared before challenge links existed). Unvalidated here; the
+    // game ignores out-of-range values.
+    const score = params.get(SHARE_SCORE_PARAM);
+    capture("share_arrival", {
+      landing_path: window.location.pathname,
+      challenge_score: score !== null && /^\d{1,4}$/.test(score) ? Number(score) : undefined,
+    });
   } catch {
     // Never let a malformed URL break analytics.
   }
@@ -337,6 +344,25 @@ export function trackNextArtist(props: {
  */
 export function trackModeSwitch(props: { from: string; score: number }) {
   capture("mode_switch", { from_artist: props.from, score: props.score });
+}
+
+/**
+ * Someone who arrived from a challenge link finished their game. Together with
+ * share_arrival this says whether challenges turn into play, and whether
+ * winners or losers send one back (follow with share in the same session).
+ */
+export function trackChallengeResult(props: {
+  mode: "quiz" | "daily" | "higher-lower";
+  score: number;
+  challengeScore: number;
+  outcome: "beat" | "tied" | "lost";
+}) {
+  capture("challenge_result", {
+    mode: props.mode,
+    score: props.score,
+    challenge_score: props.challengeScore,
+    outcome: props.outcome,
+  });
 }
 
 export function trackDonationClick() {
