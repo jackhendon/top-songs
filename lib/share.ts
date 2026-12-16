@@ -77,6 +77,8 @@ export function buildHigherLowerShare(props: {
   puzzleNumber?: number;
   streak: number;
   results: boolean[];
+  /** Daily only: consecutive days played, today included. */
+  dayStreak?: number;
 }): SharePayload {
   const heading =
     props.mode === "daily"
@@ -87,8 +89,13 @@ export function buildHigherLowerShare(props: {
     heading,
     `Streak: ${props.streak}`,
     grid(props.results),
+    // A run of days is the bragging right a daily is built on. One day is not
+    // a streak, so it is left off rather than reading "1-day streak".
+    props.dayStreak && props.dayStreak >= 2 ? `🔥 ${props.dayStreak}-day streak` : null,
     props.mode === "daily" ? "Same puzzle for everyone. Can you beat me?" : "Can you beat me?",
-  ].join("\n");
+  ]
+    .filter(Boolean)
+    .join("\n");
 
   return {
     text,
