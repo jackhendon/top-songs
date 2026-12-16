@@ -97,7 +97,7 @@ const nextConfig: NextConfig = {
         // /.env or /wp-admin/setup.php, and root files like /llms.txt or
         // /ads.txt, used to be redirected into /artist/* too.
         source:
-          "/:slug((?!directory|faq|privacy|profile|api|artist|daily|higher-lower|ingest|genre|_next|favicon|robots|sitemap)[a-z0-9-]+)",
+          "/:slug((?!directory|faq|privacy|profile|api|artist|daily|higher-lower|ingest|genre|_next|favicon|robots|sitemap|opengraph-image)[a-z0-9-]+)",
         destination: "/artist/:slug",
         permanent: true,
       },

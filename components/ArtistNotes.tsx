@@ -11,6 +11,8 @@ interface ArtistNotesProps {
   faq: FaqEntry[];
   topTen: { rank: number; title: string; totalStreams: number }[];
   related: { slug: string; name: string }[];
+  /** Genre hubs this artist appears on, computed server-side in page.tsx. */
+  genres?: { slug: string; label: string }[];
 }
 
 /**
@@ -35,11 +37,14 @@ export default function ArtistNotes({
   faq,
   topTen,
   related,
+  genres = [],
 }: ArtistNotesProps) {
   return (
     <section className="notes">
       <div className="notes-block">
-        <h1 className="notes-h1">{name} Top Songs Quiz</h1>
+        <h1 className="notes-h1">
+          {possessive(name)} Most Streamed Songs: Top 10 Quiz
+        </h1>
         <p className="notes-p">
           Guess {possessive(name)} ten most-streamed songs on Spotify in as few
           guesses as you can. Every answer is ranked by estimated Spotify
@@ -130,6 +135,23 @@ export default function ArtistNotes({
             </Link>
           ))}
         </div>
+        {genres.length > 0 && (
+          <p className="notes-small">
+            More in{" "}
+            {genres.map((g, i) => (
+              <span key={g.slug}>
+                {i > 0 && ", "}
+                <Link prefetch={false}
+                  href={`/genre/${g.slug}`}
+                  className="underline underline-offset-2 text-mustard dark:text-mint"
+                >
+                  {g.label}
+                </Link>
+              </span>
+            ))}
+            .
+          </p>
+        )}
         <p className="notes-small">
           Or{" "}
           <Link prefetch={false}

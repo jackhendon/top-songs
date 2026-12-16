@@ -23,6 +23,17 @@ export const metadata: Metadata = {
   description:
     "Three free music games built on Spotify streaming data: guess an artist's top 10, play higher or lower on stream counts, or take the daily challenge.",
   alternates: { canonical: "/" },
+  // Pages that set their own openGraph replace this object, so each of those
+  // repeats siteName. The image comes from app/opengraph-image.tsx and is
+  // inherited by every page that does not have its own.
+  openGraph: {
+    siteName: "Top Songs",
+    type: "website",
+    title: "Top Songs: music games built on Spotify streaming data",
+    description:
+      "Guess an artist's top 10, play higher or lower on stream counts, or take the daily challenge.",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({
