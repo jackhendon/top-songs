@@ -212,7 +212,7 @@ function startPostHog(posthog: PostHog, key: string) {
   client = posthog;
 
   posthog.register({ event_schema: EVENT_SCHEMA });
-  watchForFirstInteraction(posthog);
+  watchForFirstInteraction();
 
   // Attach to every event in this session so any insight can split on it.
   const visitor = recordVisit();
@@ -254,7 +254,7 @@ const INTERACTED_KEY = "top-songs-interacted";
  * Scrolling is deliberately excluded, because scrapers scroll to trigger lazy
  * loading.
  */
-function watchForFirstInteraction(posthog: PostHog) {
+function watchForFirstInteraction() {
   try {
     if (sessionStorage.getItem(INTERACTED_KEY) === "true") {
       client?.register({ interacted: true });

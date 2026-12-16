@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "snapshot": "node scripts/build-artist-snapshot.mjs",
     "related": "node scripts/build-related-artists.mjs",
     "check:spoilers": "node scripts/check-no-spoilers.mjs",
@@ -35,6 +37,7 @@
     "eslint": "^9",
     "eslint-config-next": "16.5.2",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }

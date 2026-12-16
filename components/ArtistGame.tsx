@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useGameStore } from "@/lib/gameStore";
 import { ArtistData } from "@/lib/types";
@@ -45,7 +45,7 @@ export default function ArtistGame({
   // 40px slot, so ask Spotify for its 160px file rather than the 640px default.
   const artistImageUrl = spotifyImage(artistImage);
 
-  const fetchAndStart = async () => {
+  const fetchAndStart = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -83,13 +83,13 @@ export default function ArtistGame({
       setError(message);
       setLoading(false);
     }
-  };
+  }, [artistName, artistId]);
 
   useEffect(() => {
     if (hasFetched.current) return;
     hasFetched.current = true;
-    fetchAndStart();
-  }, [artistName]);
+    void fetchAndStart();
+  }, [fetchAndStart]);
 
   const handleReset = () => {
     resetGame();

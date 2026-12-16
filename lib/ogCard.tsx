@@ -167,7 +167,6 @@ export async function renderOgCard(props: {
             </span>
           </div>
           {props.imageUrl && (
-            // eslint-disable-next-line @next/next/no-img-element
             <img
               src={props.imageUrl}
               width={260}

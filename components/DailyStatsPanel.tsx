@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Flame } from "lucide-react";
 import {
   formatCountdown,
@@ -8,6 +8,7 @@ import {
   msUntilNextDaily,
   type DailyStats,
 } from "@/lib/dailyStats";
+import { useHydrated } from "@/lib/useHydrated";
 
 /** Score bands for the chart. Sixteen single-score bars would be unreadable. */
 const BANDS: { label: string; from: number; to: number }[] = [
@@ -31,17 +32,17 @@ export default function DailyStatsPanel({
   todayScore: number;
   maxScore: number;
 }) {
-  const [stats, setStats] = useState<DailyStats | null>(null);
-  const [msLeft, setMsLeft] = useState<number | null>(null);
+  const hydrated = useHydrated();
+  const stats = useMemo<DailyStats | null>(
+    () => (hydrated ? getDailyStats(maxScore) : null),
+    [hydrated, maxScore],
+  );
+  const [msLeft, setMsLeft] = useState(msUntilNextDaily);
 
   useEffect(() => {
-    // Reads localStorage, which only exists after mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStats(getDailyStats(maxScore));
-    setMsLeft(msUntilNextDaily());
     const id = window.setInterval(() => setMsLeft(msUntilNextDaily()), 30_000);
     return () => window.clearInterval(id);
-  }, [maxScore]);
+  }, []);
 
   if (!stats || stats.played === 0) return null;
 
@@ -108,16 +109,14 @@ export default function DailyStatsPanel({
         })}
       </div>
 
-      {msLeft !== null && (
-        <p className="text-center text-xs text-text-faint font-sans">
-          Next daily in{" "}
-          <span className="text-text-secondary tabular-nums">
-            {formatCountdown(msLeft)}
-          </span>
-          {stats.currentStreak >= 1 && ". Come back to keep your streak going"}
-          .
-        </p>
-      )}
+      <p className="text-center text-xs text-text-faint font-sans">
+        Next daily in{" "}
+        <span className="text-text-secondary tabular-nums">
+          {formatCountdown(msLeft)}
+        </span>
+        {stats.currentStreak >= 1 && ". Come back to keep your streak going"}
+        .
+      </p>
     </div>
   );
 }

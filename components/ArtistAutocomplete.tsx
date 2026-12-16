@@ -8,6 +8,8 @@ import {
   ArtistAutocompleteItem,
 } from "@/lib/artistAutocomplete";
 
+const POPULAR_SUGGESTIONS = getPopularSuggestions(8);
+
 interface ArtistAutocompleteProps {
   onSelect: (slug: string) => void;
   onSubmit: (query: string) => void;
@@ -20,14 +22,14 @@ export default function ArtistAutocomplete({
   disabled = false,
 }: ArtistAutocompleteProps) {
   const [query, setQuery] = useState("");
-  const [suggestions, setSuggestions] = useState<ArtistAutocompleteItem[]>([]);
+  const [searchResults, setSearchResults] = useState<ArtistAutocompleteItem[]>(
+    [],
+  );
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const [isOpen, setIsOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
-
-  const popularSuggestions = useRef(getPopularSuggestions(8)).current;
 
   // Debounced search
   useEffect(() => {
@@ -35,17 +37,11 @@ export default function ArtistAutocomplete({
       clearTimeout(debounceRef.current);
     }
 
-    if (!query.trim()) {
-      // Show popular artists when query is empty but dropdown is open
-      if (isOpen) {
-        setSuggestions(popularSuggestions);
-      }
-      return;
-    }
+    if (!query.trim()) return;
 
     debounceRef.current = setTimeout(() => {
       const results = searchArtists(query);
-      setSuggestions(results);
+      setSearchResults(results);
       setIsOpen(results.length > 0);
       setHighlightedIndex(-1);
     }, 150);
@@ -55,7 +51,10 @@ export default function ArtistAutocomplete({
         clearTimeout(debounceRef.current);
       }
     };
-  }, [query, isOpen, popularSuggestions]);
+  }, [query]);
+
+  // With nothing typed, the open dropdown shows popular artists.
+  const suggestions = query.trim() ? searchResults : POPULAR_SUGGESTIONS;
 
   // Click outside to close
   useEffect(() => {
@@ -124,7 +123,7 @@ export default function ArtistAutocomplete({
 
   const handleSelectItem = (artist: ArtistAutocompleteItem) => {
     setQuery("");
-    setSuggestions([]);
+    setSearchResults([]);
     setIsOpen(false);
     setHighlightedIndex(-1);
     onSelect(artist.slug);
@@ -134,7 +133,7 @@ export default function ArtistAutocomplete({
     if (!query.trim()) return;
     const submitted = query.trim();
     setQuery("");
-    setSuggestions([]);
+    setSearchResults([]);
     setIsOpen(false);
     setHighlightedIndex(-1);
     onSubmit(submitted);
@@ -145,9 +144,6 @@ export default function ArtistAutocomplete({
   };
 
   const handleFocus = () => {
-    if (!query.trim()) {
-      setSuggestions(popularSuggestions);
-    }
     setIsOpen(true);
   };
 

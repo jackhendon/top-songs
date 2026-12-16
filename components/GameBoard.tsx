@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useGameStore, getHintsUsed } from "@/lib/gameStore";
 import {
@@ -12,6 +12,7 @@ import {
 } from "@/lib/analytics";
 import { compareToChallenge, readChallenge, type Challenge } from "@/lib/challenge";
 import ChallengeBanner from "./ChallengeBanner";
+import { useHydrated } from "@/lib/useHydrated";
 import { formatTime, possessive, pluralize, spotifyImage } from "@/lib/format";
 import { buildQuizShare, shareResult } from "@/lib/share";
 import { Check, Clock, ExternalLink, Flag, Hash, Lightbulb, Music2, RotateCcw, Share2, TrendingUp, Trophy } from "lucide-react";
@@ -53,14 +54,13 @@ export default function GameBoard({
   const hintsUsed = getHintsUsed(hintLevels);
   const gameOver = isGameWon || isGaveUp;
 
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  // The query string is only read in the browser; see lib/challenge.ts.
+  const hydrated = useHydrated();
+  const challenge = useMemo<Challenge | null>(
+    () => (hydrated ? readChallenge({ max: 10 }) : null),
+    [hydrated],
+  );
   const challengeTracked = useRef(false);
-
-  useEffect(() => {
-    // The query string is only readable in the browser; see lib/challenge.ts.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setChallenge(readChallenge({ max: 10 }));
-  }, []);
 
   useEffect(() => {
     if (!gameOver || !challenge || challengeTracked.current) return;
