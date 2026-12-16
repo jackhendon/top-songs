@@ -19,6 +19,7 @@ import {
 } from "@/lib/artistCopy";
 import ArtistGame from "@/components/ArtistGame";
 import ArtistSchema from "@/components/ArtistSchema";
+import ArtistNotes from "@/components/ArtistNotes";
 
 interface PageProps {
   params: Promise<{ slug: string }>;
@@ -170,7 +171,6 @@ export default async function ArtistPage({ params }: PageProps) {
         artistSlug={slug}
         artistImage={record.imageUrl ?? undefined}
         genres={facts.genres}
-        faq={faq}
       />
       <ArtistGame
         artistName={name}
@@ -179,161 +179,19 @@ export default async function ArtistPage({ params }: PageProps) {
         slug={slug}
         relatedArtists={related}
       >
-        <section className="max-w-2xl mx-auto px-4 pb-10 space-y-8">
-          <div className="space-y-3">
-            <h1 className="text-xl font-display font-extrabold text-text-primary tracking-[-0.02em]">
-              {name} Top Songs Quiz
-            </h1>
-            <p className="text-sm text-text-secondary leading-relaxed">
-              Guess {possessive(name)} ten most-streamed songs on Spotify in as few
-              guesses as you can. Every answer is ranked by estimated Spotify
-              streams, not by opinion.
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            <h2 className="text-lg font-display font-semibold text-text-primary">
-              About {name}
-            </h2>
-            <p className="text-sm text-text-secondary leading-relaxed">
-              {about}
-            </p>
-          </div>
-
-          <div className="space-y-3">
-            <h2 className="text-lg font-display font-semibold text-text-primary">
-              {name} on Spotify
-            </h2>
-            <p className="text-sm text-text-secondary leading-relaxed">
-              {stats}
-            </p>
-
-            {/* Native <details>, collapsed on load. Google indexes the content
-                inside it, and nothing is hidden with CSS. The answers are
-                already in the /api/artist response that the game fetches, so
-                putting them in the markup adds no new way to cheat. */}
-            <details className="card p-4">
-              <summary className="cursor-pointer text-sm font-sans font-semibold text-text-primary">
-                Show the full top 10 (spoilers)
-              </summary>
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-sm text-left">
-                  <caption className="sr-only">
-                    {possessive(name)} ten most-streamed songs on Spotify, by total
-                    play count
-                  </caption>
-                  <thead>
-                    <tr className="text-text-muted font-sans">
-                      <th scope="col" className="py-1 pr-3 font-medium">
-                        #
-                      </th>
-                      <th scope="col" className="py-1 pr-3 font-medium">
-                        Song
-                      </th>
-                      <th scope="col" className="py-1 font-medium text-right">
-                        Streams
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {facts.topTen.map((track) => (
-                      <tr
-                        key={track.rank}
-                        className="border-t border-border-primary"
-                      >
-                        <td className="py-1.5 pr-3 text-text-muted tabular-nums">
-                          {track.rank}
-                        </td>
-                        <td className="py-1.5 pr-3 text-text-primary">
-                          {track.title}
-                        </td>
-                        <td className="py-1.5 text-text-secondary text-right tabular-nums">
-                          {track.totalStreams.toLocaleString("en-GB")}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                <p className="mt-3 text-xs text-text-faint font-sans">
-                  Stream figures from Kworb.net, refreshed weekly.
-                </p>
-              </div>
-            </details>
-          </div>
-
-          <div className="space-y-3">
-            <h2 className="text-lg font-display font-semibold text-text-primary">
-              Frequently asked questions
-            </h2>
-            <dl className="space-y-4">
-              {faq.map((entry) => (
-                <div key={entry.question} className="space-y-1">
-                  <dt className="text-sm font-sans font-semibold text-text-primary">
-                    {entry.question}
-                  </dt>
-                  <dd className="text-sm text-text-secondary leading-relaxed">
-                    {entry.spoiler ? (
-                      // Answer names tracks, so it stays collapsed. In the
-                      // markup and indexable, not visible on load.
-                      <details>
-                        <summary className="cursor-pointer text-mustard dark:text-mint">
-                          Show answer (spoiler)
-                        </summary>
-                        <p className="mt-1">{entry.answer}</p>
-                      </details>
-                    ) : (
-                      entry.answer
-                    )}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-
-          <div className="space-y-3">
-            <h2 className="text-lg font-display font-semibold text-text-primary">
-              Similar artists
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-              {related.map(({ slug: s, name: n }) => (
-                <Link prefetch={false}
-                  key={s}
-                  href={`/artist/${s}`}
-                  className="artist-card text-sm"
-                >
-                  {n}
-                </Link>
-              ))}
-            </div>
-            {genreLinks.length > 0 && (
-              <p className="text-xs text-text-faint font-sans">
-                More in{" "}
-                {genreLinks.map((g, i) => (
-                  <span key={g.slug}>
-                    {i > 0 && ", "}
-                    <Link prefetch={false}
-                      href={`/genre/${g.slug}`}
-                      className="underline underline-offset-2 text-mustard dark:text-mint"
-                    >
-                      {g.label}
-                    </Link>
-                  </span>
-                ))}
-                .
-              </p>
-            )}
-            <p className="text-xs text-text-faint font-sans">
-              Or{" "}
-              <Link prefetch={false}
-                href="/directory"
-                className="underline underline-offset-2 text-mustard dark:text-mint"
-              >
-                browse the full artist directory
-              </Link>
-              .
-            </p>
-          </div>
-        </section>
+        <ArtistNotes
+          name={name}
+          about={about}
+          stats={stats}
+          faq={faq}
+          topTen={facts.topTen.map((t) => ({
+            rank: t.rank,
+            title: t.title,
+            totalStreams: t.totalStreams,
+          }))}
+          related={related}
+          genres={genreLinks}
+        />
       </ArtistGame>
     </>
   );
