@@ -257,7 +257,7 @@ const INTERACTED_KEY = "top-songs-interacted";
 function watchForFirstInteraction() {
   try {
     if (sessionStorage.getItem(INTERACTED_KEY) === "true") {
-      posthog.register({ interacted: true });
+      client?.register({ interacted: true });
       return;
     }
   } catch {
@@ -277,7 +277,7 @@ function watchForFirstInteraction() {
       input: e.type === "keydown" ? "key" : "pointer",
       path: window.location.pathname,
     });
-    posthog.register({ interacted: true });
+    client?.register({ interacted: true });
   };
   events.forEach((name) =>
     window.addEventListener(name, onInput, { capture: true, passive: true }),
