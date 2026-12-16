@@ -1,0 +1,51 @@
+name: Check artist data freshness
+
+# A watchdog for the weekly refresh. The refresh workflow alerts when it runs
+# and fails, but a scheduled run that never starts raises nothing: GitHub
+# drops scheduled runs under load (there was no run at all on 2026-09-13) and
+# disables schedules on repos with 60 days of no activity. This checks the
+# result instead of the job: if the committed snapshot is more than 9 days
+# old, something upstream has stopped, whatever the reason.
+
+on:
+  schedule:
+    # Daily at 12:00 UTC. Scheduled refreshes have started up to 9 hours
+    # after their 04:00 cron, so checking at midday avoids false alarms.
+    - cron: "0 12 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Measure snapshot age
+        id: age
+        run: |
+          node -e '
+            const snap = require("./data/artist-snapshot.json");
+            const newest = Math.max(
+              ...Object.values(snap).map((a) => Date.parse(a.fetchedAt) || 0),
+            );
+            const days = (Date.now() - newest) / 86400000;
+            console.log(`Newest fetchedAt: ${new Date(newest).toISOString()} (${days.toFixed(1)} days ago)`);
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT,
+              `days=${days.toFixed(1)}\nnewest=${new Date(newest).toISOString()}\nstale=${days > 9}\n`);
+          '
+
+      - name: Raise an alert
+        if: steps.age.outputs.stale == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/scripts/refresh-alert.sh open \
+            "Artist data is stale: the weekly refresh has not landed" \
+            "The newest artist data on main was fetched ${{ steps.age.outputs.days }} days ago (${{ steps.age.outputs.newest }}). The weekly refresh should keep this under 8 days.
+
+          Check the Refresh artist data workflow in the Actions tab: it may have failed, been skipped by GitHub, or had its schedule disabled. Running it by hand (Run workflow) fixes the data, and the next successful refresh closes this issue."

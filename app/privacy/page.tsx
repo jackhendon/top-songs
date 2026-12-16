@@ -20,7 +20,7 @@ export default function PrivacyPage() {
         </h1>
 
         <p className="text-xs text-text-muted font-sans mb-6">
-          Last updated: 23 August 2026
+          Last updated: 16 December 2026
         </p>
 
         <div className="space-y-6 text-sm text-text-secondary font-sans leading-relaxed">
@@ -50,12 +50,17 @@ export default function PrivacyPage() {
               was. We do not send the text you type into the guess box.
             </p>
             <p>
-              Analytics run in a cookieless mode. Nothing is written to your
-              device that survives the browser tab you are using: PostHog keeps
-              its session identifier in <code>sessionStorage</code>, which your
-              browser discards when the tab closes. We do not set cookies, we
-              do not build a profile that follows you between visits, and we do
-              not share anything with advertisers.
+              Analytics run in a cookieless mode. PostHog keeps its session
+              identifier in <code>sessionStorage</code>, which your browser
+              discards when the tab closes. The one piece of analytics data
+              that outlives the tab is a visit count in your browser&apos;s
+              localStorage (listed below): how many times you have visited and
+              the dates of your first and latest visit, with no identifier.
+              Each analytics event says whether you have been before, how many
+              times, and how many days since your first visit, but nothing that
+              links one visit to another. We do not set cookies, we do not
+              build a profile that follows you between visits, and we do not
+              share anything with advertisers.
             </p>
             <p>
               Because no persistent identifier is stored, we rely on legitimate
@@ -102,7 +107,10 @@ export default function PrivacyPage() {
               </li>
             </ul>
             <p className="mt-2">
-              This data never leaves your device. You can clear it at any time
+              Apart from the visit count, which is attached to analytics events
+              as described above, this data never leaves your device. Opting
+              out of analytics deletes the visit count. You can clear the rest
+              at any time
               from your browser settings or the{" "}
               <Link prefetch={false}
                 href="/profile"

@@ -1,63 +1,89 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getArtistData } from "@/lib/getArtistData";
+import { clientIp, rateLimit } from "@/lib/rateLimit";
 
-const rateLimit = new Map<string, { count: number; resetTime: number }>();
-const RATE_LIMIT_WINDOW_MS = 60_000;
-const RATE_LIMIT_MAX = 30;
+// Every request either comes from an artist page, which sends the Spotify id
+// from the snapshot, or from the home page's free-text search, which sends
+// only a name. Searches cost a Spotify search plus a Kworb fetch and are the
+// route's open-ended part, so they get a tighter budget of their own.
+const LIMIT_PER_MINUTE = 30;
+const SEARCH_LIMIT_PER_MINUTE = 10;
 
-function isRateLimited(ip: string): boolean {
-  const now = Date.now();
-  const entry = rateLimit.get(ip);
+// The longest artist name in the catalogue is 45 characters.
+const MAX_NAME_LENGTH = 100;
 
-  if (!entry || now > entry.resetTime) {
-    rateLimit.set(ip, { count: 1, resetTime: now + RATE_LIMIT_WINDOW_MS });
-    return false;
-  }
+const NO_STORE = { "Cache-Control": "no-store" };
 
-  entry.count++;
-  return entry.count > RATE_LIMIT_MAX;
+function errorResponse(message: string, status: number, headers = {}) {
+  return NextResponse.json(
+    { error: message },
+    { status, headers: { ...NO_STORE, ...headers } },
+  );
+}
+
+/**
+ * Trims, collapses whitespace and drops control characters, so trivially
+ * different spellings of one name share one cache entry and one upstream call
+ * instead of each creating a new one.
+ */
+function normaliseName(raw: string): string {
+  return raw
+    .normalize("NFC")
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function tooMany(retryAfter: number) {
+  return errorResponse("Too many requests. Please try again later.", 429, {
+    "Retry-After": String(retryAfter),
+  });
 }
 
 export async function GET(request: NextRequest) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "unknown";
-  if (isRateLimited(ip)) {
-    return NextResponse.json(
-      { error: "Too many requests. Please try again later." },
-      { status: 429 },
-    );
-  }
+  const ip = clientIp(request);
+  const overall = rateLimit("artist", ip, LIMIT_PER_MINUTE);
+  if (overall.limited) return tooMany(overall.retryAfter);
 
   const searchParams = request.nextUrl.searchParams;
-  const artistName = searchParams.get("name");
+  const rawName = searchParams.get("name");
   const spotifyId = searchParams.get("id");
 
-  if (!artistName || artistName.length > 200) {
-    return NextResponse.json(
-      { error: "Artist name is required" },
-      { status: 400 },
-    );
+  if (!rawName || rawName.length > MAX_NAME_LENGTH * 2) {
+    return errorResponse("Artist name is required", 400);
+  }
+  const artistName = normaliseName(rawName);
+  if (!artistName || artistName.length > MAX_NAME_LENGTH) {
+    return errorResponse("Artist name is required", 400);
   }
 
   // Spotify ids are 22-character base62. Validate rather than pass a
   // caller-supplied value straight into an upstream URL path.
   if (spotifyId && !/^[A-Za-z0-9]{22}$/.test(spotifyId)) {
-    return NextResponse.json({ error: "Invalid artist id" }, { status: 400 });
+    return errorResponse("Invalid artist id", 400);
+  }
+
+  if (!spotifyId) {
+    const search = rateLimit("artist-search", ip, SEARCH_LIMIT_PER_MINUTE);
+    if (search.limited) return tooMany(search.retryAfter);
   }
 
   try {
-    const data = await getArtistData(artistName, spotifyId ?? undefined);
+    // With an id, the name plays no part in the lookup, but it is part of the
+    // cache key. Keying on the id alone stops `?id=X&name=<anything>` from
+    // minting a fresh cache entry and a fresh Spotify call per request.
+    const data = spotifyId
+      ? await getArtistData(spotifyId, spotifyId)
+      : await getArtistData(artistName);
     return NextResponse.json(data);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
 
     if (message.includes("not found")) {
-      return NextResponse.json({ error: "Artist not found" }, { status: 404 });
+      return errorResponse("Artist not found", 404);
     }
 
     console.error("Artist data error:", error);
-    return NextResponse.json(
-      { error: "Failed to fetch artist data" },
-      { status: 500 },
-    );
+    return errorResponse("Failed to fetch artist data", 500);
   }
 }

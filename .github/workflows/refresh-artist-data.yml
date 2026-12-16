@@ -15,9 +15,11 @@ on:
   # So it can be run by hand after changing the artist list.
   workflow_dispatch:
 
-# Needed to push the refreshed data back, which is what triggers the deploy.
 permissions:
+  # Needed to push the refreshed data back, which is what triggers the deploy.
   contents: write
+  # Needed to open the alert issue when a run fails.
+  issues: write
 
 concurrency:
   # Never let two crawls run at once: they would fight over the same file.
@@ -32,9 +34,10 @@ jobs:
     timeout-minutes: 45
 
     steps:
-      - uses: actions/checkout@v4
+      # Pinned to commit SHAs: this job holds a token that can push to main.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: 22
           cache: npm
@@ -90,3 +93,27 @@ jobs:
           /artist/[slug] only change on deploy, because the page renders from
           this committed snapshot rather than fetching per request."
           git push
+
+      - name: Close any open alert
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/scripts/refresh-alert.sh close \
+            "Fixed: the refresh succeeded in ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
+
+      - name: Raise an alert
+        # Any failed step lands here: the crawl, the health check refusing a
+        # bad snapshot, the build, or the push. Before this, a failure only
+        # sent GitHub's default email, and two weeks went stale unnoticed.
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          .github/scripts/refresh-alert.sh open \
+            "Weekly artist data refresh failed" \
+            "The weekly artist data refresh failed on $(date -u +%Y-%m-%d), so the site is still serving the previous snapshot. Nothing was deployed.
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          Open the run to see which step failed. It can be re-run from the Actions tab once fixed. This issue closes itself on the next successful run."

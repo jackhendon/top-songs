@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useGameStore } from "@/lib/gameStore";
 import { ArtistData } from "@/lib/types";
-import { trackArtistSearch, trackError } from "@/lib/analytics";
+import { trackError } from "@/lib/analytics";
 import { spotifyImage } from "@/lib/format";
 import Header from "@/components/Header";
 import GameBoard from "@/components/GameBoard";
@@ -73,7 +73,9 @@ export default function ArtistGame({
         data.topTen,
       );
 
-      trackArtistSearch(artistName, "seo-page");
+      // No artist_search here. Landing on an artist page is not a search, and
+      // a home-page search had already fired one, so this double-counted.
+      // startGame sends quiz_loaded.
       setLoading(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Unknown error";
