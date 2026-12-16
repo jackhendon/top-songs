@@ -21,6 +21,13 @@ export const metadata: Metadata = {
   description:
     "One chain, one attempt, the same puzzle for everyone. Guess whether each song has more Spotify streams than the last, then share your streak.",
   alternates: { canonical: "/daily" },
+  openGraph: {
+    siteName: "Top Songs",
+    type: "website",
+    url: "/daily",
+    title: "Top Songs Daily Challenge",
+    description: "Same 15 songs for everyone, one attempt. Does each have more Spotify streams than the last?",
+  },
 };
 
 const FAQ = [

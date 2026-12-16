@@ -18,6 +18,7 @@ import {
   statsParagraph,
 } from "@/lib/artistCopy";
 import ArtistGame from "@/components/ArtistGame";
+import { OG_SIZE } from "@/lib/ogSize";
 import ArtistSchema from "@/components/ArtistSchema";
 import ArtistNotes from "@/components/ArtistNotes";
 
@@ -78,16 +79,20 @@ export async function generateMetadata({
       // result, before anyone even clicks through.
       description: `Can you name ${possessive(name)} 10 most-streamed songs on Spotify? The biggest has ${formatStreams(biggest.totalStreams)} plays. Full ranked list and stats, plus the free Top Songs quiz.`,
       alternates: { canonical: `/artist/${slug}` },
+      // The card is drawn on demand by ./og/route.tsx; see there for why it
+      // is not an opengraph-image file.
       openGraph: {
         title: `${name} Top Songs Quiz`,
         description: `Can you name ${possessive(name)} 10 most-streamed songs on Spotify?`,
-        images: record.imageUrl ? [{ url: record.imageUrl }] : [],
+        url: `/artist/${slug}`,
+        siteName: "Top Songs",
+        images: [{ url: `/artist/${slug}/og`, ...OG_SIZE, alt: `${name} top 10 songs quiz` }],
       },
       twitter: {
         card: "summary_large_image",
         title: `${name} Top Songs Quiz`,
         description: `Can you name ${possessive(name)} 10 most-streamed songs on Spotify?`,
-        images: record.imageUrl ? [record.imageUrl] : [],
+        images: [`/artist/${slug}/og`],
       },
     };
   }
@@ -106,7 +111,7 @@ export async function generateMetadata({
     robots: { index: false, follow: true },
     openGraph: {
       title,
-      images: metadata.imageUrl ? [{ url: metadata.imageUrl }] : [],
+      images: [{ url: `/artist/${slug}/og`, ...OG_SIZE }],
     },
   };
 }
