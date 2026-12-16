@@ -6,6 +6,8 @@ import { ArrowDown, ArrowUp, Check, RotateCcw, Share2, X } from "lucide-react";
 import type { HLTrack } from "@/lib/higherLower";
 import { spotifyImage } from "@/lib/format";
 import { buildHigherLowerShare, shareResult } from "@/lib/share";
+import { getDailyStats } from "@/lib/dailyStats";
+import DailyStatsPanel from "@/components/DailyStatsPanel";
 import {
   trackHigherLowerEnd,
   trackHigherLowerStart,
@@ -117,7 +119,7 @@ export default function HigherLowerGame({
   const finish = useCallback(
     (finalStreak: number, finalResults: boolean[]) => {
       setStatus("over");
-      trackHigherLowerEnd({ mode, streak: finalStreak, puzzleNumber });
+      // Saved before tracking so today counts towards the day streak sent.
       if (storageKey) {
         try {
           localStorage.setItem(
@@ -128,8 +130,15 @@ export default function HigherLowerGame({
           // Nothing to do; the result simply is not remembered.
         }
       }
+      trackHigherLowerEnd({
+        mode,
+        streak: finalStreak,
+        puzzleNumber,
+        dayStreak:
+          mode === "daily" ? getDailyStats(chain.length - 1).currentStreak : undefined,
+      });
     },
-    [mode, puzzleNumber, storageKey],
+    [mode, puzzleNumber, storageKey, chain.length],
   );
 
   const guess = (direction: "higher" | "lower") => {
@@ -190,7 +199,14 @@ export default function HigherLowerGame({
 
   const handleShare = async () => {
     const method = await shareResult(
-      buildHigherLowerShare({ mode, puzzleNumber, streak, results }),
+      buildHigherLowerShare({
+        mode,
+        puzzleNumber,
+        streak,
+        results,
+        dayStreak:
+          mode === "daily" ? getDailyStats(chain.length - 1).currentStreak : undefined,
+      }),
     );
     if (!method) return;
 
@@ -269,8 +285,12 @@ export default function HigherLowerGame({
         </div>
 
         {mode === "daily" && (
+          <DailyStatsPanel todayScore={streak} maxScore={chain.length - 1} />
+        )}
+
+        {mode === "daily" && (
           <p className="text-xs text-text-faint font-sans">
-            A new daily lands at midnight UTC. Until then,{" "}
+            While you wait,{" "}
             <Link prefetch={false}
               href="/higher-lower"
               className="underline underline-offset-2 text-mustard dark:text-mint"
