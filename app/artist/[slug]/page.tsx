@@ -73,11 +73,14 @@ export async function generateMetadata({
     const biggest = record.topTen[0];
 
     return {
-      title: `${name} Top Songs Quiz: Guess the 10 Most Streamed Hits`,
+      // Leads with the phrase people search ("<artist> most streamed songs")
+      // rather than with "quiz", which far fewer people type. The quiz still
+      // closes the title so the result says what the page is for.
+      title: `${possessive(name)} Most Streamed Songs on Spotify: Top 10 Quiz`,
       // Carries a real per-artist fact so the snippet differs page to page,
       // but names no track: a title here would spoil the game in the search
       // result, before anyone even clicks through.
-      description: `Can you name ${possessive(name)} 10 most-streamed songs on Spotify? The biggest has ${formatStreams(biggest.totalStreams)} plays. Full ranked list and stats, plus the free Top Songs quiz.`,
+      description: `${possessive(name)} 10 most streamed songs on Spotify, ranked by total plays. The biggest has ${formatStreams(biggest.totalStreams)}. See the full list with stream counts, or test yourself first in the free quiz.`,
       alternates: { canonical: `/artist/${slug}` },
       // The card is drawn on demand by ./og/route.tsx; see there for why it
       // is not an opengraph-image file.
