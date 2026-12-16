@@ -79,10 +79,10 @@ function daysBetween(from: string, to: string): number {
 }
 
 /**
- * Analytics runs by default. Apart from the opt-out flag, the only thing kept
- * beyond the tab is the visit tally in recordVisit().
- * Anyone who would rather not be counted can opt out from the privacy page,
- * and that single preference is the only thing we persist.
+ * Analytics runs by default. The only analytics data that outlives the tab is
+ * the visit counter above, which holds no identifier. Anyone who would rather
+ * not be counted can opt out from the privacy page: that persists the
+ * preference and deletes the visit counter.
  */
 export function hasOptedOut(): boolean {
   if (typeof window === "undefined") return false;
@@ -98,6 +98,9 @@ export function setOptedOut(optedOut: boolean) {
   try {
     if (optedOut) {
       localStorage.setItem(OPT_OUT_KEY, "true");
+      // Opting out of being counted should also forget the count.
+      localStorage.removeItem(VISITOR_KEY);
+      sessionStorage.removeItem(VISIT_COUNTED_KEY);
     } else {
       localStorage.removeItem(OPT_OUT_KEY);
     }
@@ -152,6 +155,19 @@ export function initPostHog() {
     // input, far beyond what the privacy policy describes, so the guarantee
     // lives here in the repo rather than in a project setting.
     disable_session_recording: true,
+
+    // The same applies to everything else the dashboard can switch on
+    // remotely. Each would collect data the privacy policy does not describe
+    // (click and scroll positions, page performance, error details) or put
+    // PostHog UI in front of visitors, so pin them off here too.
+    capture_heatmaps: false,
+    capture_dead_clicks: false,
+    capture_performance: false,
+    capture_exceptions: false,
+    disable_surveys: true,
+    disable_product_tours: true,
+    disable_conversations: true,
+    disable_web_experiments: true,
 
     debug: (process.env.NODE_ENV as string) === "development",
   });
