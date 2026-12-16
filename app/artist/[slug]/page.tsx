@@ -8,6 +8,7 @@ import {
   isKnownArtistSlug,
 } from "@/lib/artistSnapshot";
 import { getRelatedArtists } from "@/lib/relatedArtists";
+import { genreLinksForTags } from "@/lib/genres";
 import {
   aboutParagraph,
   buildFaq,
@@ -161,6 +162,7 @@ export default async function ArtistPage({ params }: PageProps) {
   const stats = statsParagraph(facts);
   const faq = buildFaq(facts);
   const related = getRelatedArtists(slug);
+  const genreLinks = genreLinksForTags(facts.genres).slice(0, 3);
 
   return (
     <>
@@ -188,6 +190,7 @@ export default async function ArtistPage({ params }: PageProps) {
             totalStreams: t.totalStreams,
           }))}
           related={related}
+          genres={genreLinks}
         />
       </ArtistGame>
     </>
