@@ -1,5 +1,5 @@
 import { toJsonLd } from "@/lib/jsonLd";
-import { possessive } from "@/lib/artistCopy";
+import { possessive } from "@/lib/format";
 
 interface ArtistSchemaProps {
   artistName: string;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildChain, puzzleNumber, todayKey } from "./higherLower";
+import { buildChain } from "./higherLower";
+import { puzzleNumber, todayKey } from "./dailyStats";
 
 describe("buildChain", () => {
   it("gives the same chain for the same seed", () => {

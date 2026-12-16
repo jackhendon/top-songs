@@ -43,7 +43,8 @@ function shareUrl(
   return `${SITE_ORIGIN}${path}?${params.toString()}`;
 }
 
-function grid(cells: boolean[]): string {
+/** One square per answer: green for right, red for wrong. */
+export function resultGrid(cells: boolean[]): string {
   return cells.map((hit) => (hit ? "🟩" : "🟥")).join("");
 }
 
@@ -78,8 +79,8 @@ export function buildQuizShare(props: {
 
   const text = [
     `${props.artistName} top 10 on Top Songs`,
-    grid(props.guessed.slice(0, 5)),
-    grid(props.guessed.slice(5, 10)),
+    resultGrid(props.guessed.slice(0, 5)),
+    resultGrid(props.guessed.slice(5, 10)),
     stats,
     challenge,
   ].join("\n");
@@ -103,7 +104,7 @@ export function buildHigherLowerShare(props: {
   const text = [
     heading,
     `Streak: ${props.streak}`,
-    grid(props.results),
+    resultGrid(props.results),
     // A run of days is the bragging right a daily is built on. One day is not
     // a streak, so it is left off rather than reading "1-day streak".
     props.dayStreak && props.dayStreak >= 2 ? `🔥 ${props.dayStreak}-day streak` : null,

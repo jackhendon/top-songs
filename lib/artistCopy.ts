@@ -1,9 +1,6 @@
 import type { ArtistSnapshot, SnapshotTrack } from "./types";
 import { ARTIST_BIOS } from "./artistBios";
-import { possessive } from "./format";
-
-// Re-exported so server callers can keep importing it from here.
-export { possessive };
+import { formatFollowers, formatStreams, possessive } from "./format";
 
 /**
  * Generates the prose on an artist page.
@@ -20,36 +17,6 @@ export { possessive };
  *
  * Everything here is derived from data we already hold. Nothing is invented.
  */
-
-// --- formatting ---
-
-export function formatStreams(streams: number): string {
-  if (streams >= 1_000_000_000) {
-    const bn = streams / 1_000_000_000;
-    return `${bn >= 10 ? bn.toFixed(1) : bn.toFixed(2)} billion`;
-  }
-  if (streams >= 999_500_000) {
-    // Would otherwise round to "1000 million" rather than "1.00 billion".
-    return "1.00 billion";
-  }
-  if (streams >= 1_000_000) {
-    return `${Math.round(streams / 1_000_000)} million`;
-  }
-  return streams.toLocaleString("en-GB");
-}
-
-export function formatFollowers(count: number): string {
-  if (count >= 1_000_000) {
-    return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  }
-  if (count >= 999_500) {
-    return "1M";
-  }
-  if (count >= 1_000) {
-    return `${Math.round(count / 1_000)}K`;
-  }
-  return count.toLocaleString("en-GB");
-}
 
 const ORDINALS = [
   "first", "second", "third", "fourth", "fifth",

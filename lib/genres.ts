@@ -15,7 +15,7 @@ import { INDEXABLE_SLUGS, getArtistSnapshot } from "./artistSnapshot";
  */
 
 /** A tag needs at least this many indexable artists to earn a page. */
-export const MIN_GENRE_ARTISTS = 8;
+const MIN_GENRE_ARTISTS = 8;
 
 export interface GenreArtist {
   slug: string;
@@ -41,7 +41,7 @@ const UPPER = new Set(["r&b", "edm", "mpb", "uk", "us", "dj", "opm", "ccm", "aor
 /** Joining words that stay lower case mid-name, as in "Rock en Español". */
 const LOWER = new Set(["en", "de", "del", "y", "and", "of"]);
 
-export function genreLabel(tag: string): string {
+function genreLabel(tag: string): string {
   return tag
     .split(" ")
     .map((word, i) => {
@@ -59,7 +59,7 @@ export function genreLabel(tag: string): string {
     .join(" ");
 }
 
-export function genreSlug(tag: string): string {
+function genreSlug(tag: string): string {
   return tag
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")

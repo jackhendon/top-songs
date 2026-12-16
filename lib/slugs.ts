@@ -204,10 +204,6 @@ export const ARTIST_CATALOG: Record<string, string> = {
   "christian-nodal": "Christian Nodal",
 };
 
-
-// Kept for backwards compatibility, prefer ARTIST_CATALOG in new code
-export const POPULAR_ARTISTS = ARTIST_CATALOG;
-
 const nameToSlug = Object.fromEntries(
   Object.entries(ARTIST_CATALOG).map(([slug, name]) => [name, slug]),
 );
@@ -235,8 +231,7 @@ export function slugToArtistName(slug: string): string {
  * The slugs in data/artists.json were generated with exactly this
  * accent-dropping behaviour, so this function reproducing it is what makes
  * name-to-URL routing work. Adding NFD would change the output for 219 artists
- * and break every one of their links. expectedArtistSlug in slugValidation.ts
- * documents what the slugs should have been, for the eventual migration.
+ * and break every one of their links.
  */
 export function artistNameToSlug(name: string): string {
   return (

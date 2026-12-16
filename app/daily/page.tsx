@@ -4,7 +4,8 @@ import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import HigherLowerGame from "@/components/HigherLowerGame";
 import GameSchema from "@/components/GameSchema";
-import { buildChain, puzzleNumber, todayKey } from "@/lib/higherLower";
+import { buildChain } from "@/lib/higherLower";
+import { puzzleNumber, todayKey } from "@/lib/dailyStats";
 
 // A new puzzle each UTC day. Everyone gets the same chain, which is the whole
 // point: a streak is only worth sharing if the person you send it to played the

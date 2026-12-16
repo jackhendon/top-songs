@@ -1,6 +1,5 @@
 import { compareTwoStrings } from "string-similarity";
 import { AUTOCOMPLETE_ARTISTS } from "./artistAutocompleteData";
-export { AUTOCOMPLETE_ARTISTS };
 
 export interface ArtistAutocompleteItem {
   name: string; // "Taylor Swift"

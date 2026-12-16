@@ -205,8 +205,6 @@ function startPostHog(posthog: PostHog, key: string) {
     disable_product_tours: true,
     disable_conversations: true,
     disable_web_experiments: true,
-
-    debug: (process.env.NODE_ENV as string) === "development",
   });
 
   client = posthog;

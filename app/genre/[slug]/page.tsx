@@ -4,7 +4,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { ALL_GENRES, getGenre, relatedGenres } from "@/lib/genres";
-import { formatFollowers, formatStreams } from "@/lib/artistCopy";
+import { formatFollowers, formatStreams } from "@/lib/format";
 import { toJsonLd } from "@/lib/jsonLd";
 
 interface PageProps {
