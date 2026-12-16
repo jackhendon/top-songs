@@ -13,14 +13,8 @@ export function getPopularSuggestions(
 }
 
 /**
- * Search for artists using a three-tier matching strategy:
- * 1. Exact prefix matches (highest priority)
- * 2. Contains matches (medium priority)
- * 3. Fuzzy matches using string-similarity (typo-tolerant, threshold 0.5)
- *
- * @param query - The search query
- * @param maxResults - Maximum number of suggestions to return (default: 8)
- * @returns Array of matching artists sorted by relevance
+ * Finds artists for the search box. Names that start with the query come
+ * first, then names that contain it, then close spellings.
  */
 export function searchArtists(
   query: string,
@@ -36,31 +30,30 @@ export function searchArtists(
   for (const artist of AUTOCOMPLETE_ARTISTS) {
     const lowerName = artist.name.toLowerCase();
 
-    // Tier 1: Exact prefix match (score: 100)
+    // Starts with the query.
     if (lowerName.startsWith(lowerQuery)) {
       results.push({ item: artist, score: 100 });
       continue;
     }
 
-    // Tier 2: Contains match (score: 50)
+    // Contains the query.
     if (lowerName.includes(lowerQuery)) {
       results.push({ item: artist, score: 50 });
       continue;
     }
 
-    // Tier 3: Fuzzy match (score: 0-49 based on similarity)
+    // Close spelling, scored below 50 by similarity.
     const similarity = compareTwoStrings(lowerQuery, lowerName);
     if (similarity > 0.5) {
       results.push({ item: artist, score: similarity * 49 });
     }
 
-    // Early exit if we have enough high-quality matches
+    // Stop once there are plenty of matches.
     if (results.length >= maxResults * 2) {
       break;
     }
   }
 
-  // Sort by score (descending) and return top results
   return results
     .sort((a, b) => b.score - a.score)
     .slice(0, maxResults)

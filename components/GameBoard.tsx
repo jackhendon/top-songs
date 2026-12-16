@@ -130,7 +130,7 @@ export default function GameBoard({
   };
 
   const kworbUrl = `https://kworb.net/spotify/artist/${artistId}_songs.html`;
-  // 40px slot, so ask Spotify for its 160px file rather than the 640px default.
+  // Shown at 40px, so ask Spotify for the 160px file, not the 640px one.
   const artistImageUrl = spotifyImage(artistImage);
 
   return (
@@ -144,7 +144,7 @@ export default function GameBoard({
         />
       )}
 
-      {/* Now Playing Header - compact */}
+      {/* Artist header */}
       <div className="flex items-center gap-3 px-1">
         {artistImage && (
           <img
@@ -303,9 +303,9 @@ export default function GameBoard({
             </div>
           </div>
           <div className="space-y-2 flex flex-col items-center">
-            {/* Share leads. Replaying an artist whose answers are now on screen
-                is the weaker next step, and sharing is the only route by which
-                one player brings another. */}
+            {/* Share comes first. Sharing is how players bring in new ones,
+                and replaying an artist whose answers are on screen is less
+                useful. */}
             <div className="flex items-center gap-3">
               <button
                 onClick={handleShare}
@@ -337,12 +337,9 @@ export default function GameBoard({
                 : `Think you're the biggest ${artistName} fan of your friends? Send them your score to beat.`}
             </p>
 
-            {/* A different game for whoever just struggled. Scores here are
-                bimodal: 49% get 10/10, 12% get zero, and the low scorers did
-                not fail at the game so much as not know the artist. Sending
-                them to another artist is offering more of what just did not
-                work. Higher/lower needs no recall, so it is the one exit that
-                suits them. */}
+            {/* Offer Higher or Lower after a low score. A low score usually
+                means the player did not know the artist, and Higher or Lower
+                needs no knowledge of a particular artist. */}
             {score <= 5 && (
               <Link prefetch={false}
                 href="/higher-lower"
@@ -362,11 +359,8 @@ export default function GameBoard({
               </Link>
             )}
 
-            {/* Onward route. Finishing a round and stopping is where players
-                are lost: only 17% of those who finish one game go on to a
-                second artist, but almost everyone who reaches a second keeps
-                playing. Before this, the only exits were replaying the same
-                artist or going back to the homepage. */}
+            {/* Related artists. Only 17% of players who finish a game try a
+                second artist, but most who do keep playing. */}
             {relatedArtists && relatedArtists.length > 0 && (
               <div className="w-full pt-4 mt-2 border-t border-card-border space-y-2">
                 <p className="text-sm font-sans font-semibold text-text-primary text-center">
@@ -398,7 +392,7 @@ export default function GameBoard({
         <GuessInput />
       )}
 
-      {/* Top 10 Grid - 2 columns on desktop, column-first ordering */}
+      {/* Top 10: two columns on desktop, filled column by column */}
       <div className="grid grid-cols-1 md:grid-cols-2 md:grid-rows-5 md:[grid-auto-flow:column] gap-2">
         {topTen.map((song, index) => (
           <SlotCard
@@ -414,7 +408,7 @@ export default function GameBoard({
         ))}
       </div>
 
-      {/* Overflow/Honorable Mentions */}
+      {/* Correct guesses outside the top 10 */}
       <OverflowList songs={overflowSongs} />
 
       {/* Kworb stats link */}

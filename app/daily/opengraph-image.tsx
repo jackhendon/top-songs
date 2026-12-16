@@ -4,8 +4,8 @@ export const alt = "Top Songs Daily Challenge: higher or lower on Spotify stream
 export const size = OG_SIZE;
 export const contentType = "image/png";
 
-// Built once, not per day. The page is regenerated every minute, and a dated
-// image would be regenerated with it; the puzzle number is in the share text.
+// One image for every day. A dated image would be rebuilt with the page every
+// minute. The puzzle number is in the share text instead.
 export default function Image() {
   return renderOgCard({
     eyebrow: "Daily challenge",

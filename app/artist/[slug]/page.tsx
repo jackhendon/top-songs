@@ -25,31 +25,25 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-// Every slug in the snapshot is generated at build time, including the handful
-// with no stats (they render a noindexed game-only page). Both kinds read only
-// data/artist-snapshot.json, so the whole catalogue builds without a single
-// network request.
+// Every slug in the snapshot is built at build time, including the few with no
+// stats, which get a game-only page that is not indexed. All of them read only
+// data/artist-snapshot.json, so the build makes no network requests.
 export function generateStaticParams() {
   return KNOWN_SLUGS.map((slug) => ({ slug }));
 }
 
-// Anything not generated above is a 404 without rendering. With this true,
-// every junk slug a scanner or the legacy /:slug redirect sent here was
-// rendered once and then written to the ISR cache as a permanent 404 entry,
-// one function invocation and one billed write per distinct slug.
+// Any other slug is a 404 without rendering. Otherwise each junk slug from a
+// scanner would be rendered once and cached, which Vercel bills for.
 export const dynamicParams = false;
 
-// The page is a pure function of data/artist-snapshot.json, so regenerating it
-// reproduces byte-identical output. With a 24h window, crawlers walking the
-// sitemap were triggering a full-catalogue regeneration every day: 74k ISR
-// writes and ~59k function invocations a month, for no change in content.
-// Refreshing the data means re-running the snapshot and deploying, which is
-// already how it works.
+// The page only depends on data/artist-snapshot.json, so it never needs to
+// regenerate between deploys. A 24-hour window had crawlers regenerating every
+// page daily, about 74,000 cache writes a month for no change. New data comes
+// with the weekly snapshot deploy.
 export const revalidate = false;
 
-// What the game-only page needs for an artist we hold no stats for. This used
-// to be a live Spotify search at render time; the snapshot already stores the
-// same search result, so the page can be prerendered with no network call.
+// What the game-only page needs for an artist with no stats. It comes from the
+// snapshot, so the page needs no network call.
 function snapshotMetadata(record: ReturnType<typeof getArtistSnapshot>) {
   if (!record?.spotifyId) return null;
   return {
@@ -72,17 +66,15 @@ export async function generateMetadata({
     const biggest = record.topTen[0];
 
     return {
-      // Leads with the phrase people search ("<artist> most streamed songs")
-      // rather than with "quiz", which far fewer people type. The quiz still
-      // closes the title so the result says what the page is for.
+      // Starts with what people search for ("<artist> most streamed songs").
+      // Far fewer people search for "quiz", so that comes last.
       title: `${possessive(name)} Most Streamed Songs on Spotify: Top 10 Quiz`,
-      // Carries a real per-artist fact so the snippet differs page to page,
-      // but names no track: a title here would spoil the game in the search
-      // result, before anyone even clicks through.
+      // Uses a fact about the artist so each page's snippet is different, but
+      // names no track, which would give away an answer in search results.
       description: `${possessive(name)} 10 most streamed songs on Spotify, ranked by total plays. The biggest has ${formatStreams(biggest.totalStreams)}. Guess the songs in the free quiz, or see the full list with stream counts.`,
       alternates: { canonical: `/artist/${slug}` },
-      // The card is drawn on demand by ./og/route.tsx; see there for why it
-      // is not an opengraph-image file.
+      // The image comes from ./og/route.tsx. That file says why it is not an
+      // opengraph-image file.
       openGraph: {
         title: `${name} Top Songs Quiz`,
         description: `Can you name ${possessive(name)} 10 most-streamed songs on Spotify?`,
@@ -107,9 +99,8 @@ export async function generateMetadata({
     title,
     description: `Play the ${metadata.artistName} trivia game. Guess their top 10 Spotify songs at topsongs.io.`,
     alternates: { canonical: `/artist/${slug}` },
-    // We hold no streaming data for this artist, so there is nothing here
-    // worth indexing. Serving it as a thin page is what produced the soft
-    // 404s already sitting in Search Console.
+    // No streaming data for this artist, so keep the page out of search
+    // results. Google treats near-empty pages as soft 404s.
     robots: { index: false, follow: true },
     openGraph: {
       title,
@@ -121,8 +112,7 @@ export async function generateMetadata({
 export default async function ArtistPage({ params }: PageProps) {
   const { slug } = await params;
 
-  // Unreachable with dynamicParams = false, kept as a guard in case that
-  // setting is ever relaxed again.
+  // Cannot happen while dynamicParams is false. Kept in case that changes.
   if (!isKnownArtistSlug(slug)) notFound();
 
   const record = getArtistSnapshot(slug);
@@ -160,8 +150,7 @@ export default async function ArtistPage({ params }: PageProps) {
     );
   }
 
-  // hasStats already guarantees a non-empty topTen, which is the only case in
-  // which deriveFacts returns null.
+  // hasStats means topTen is not empty, so deriveFacts cannot return null.
   const facts = deriveFacts(record)!;
 
   const name = facts.name;

@@ -1,17 +1,14 @@
 #!/usr/bin/env node
 /**
- * Builds data/artist-snapshot.json: one record per artist holding everything
- * the artist page needs to render server-side.
+ * Builds data/artist-snapshot.json: one record per artist with everything the
+ * artist page needs to render on the server.
  *
- * Artist pages used to fetch this per request, a Spotify search on every
- * render and, if the top 10 were to be server-rendered, a Kworb scrape too.
- * At ~2s per artist that is unusable at build time for 2,995 pages, and it
- * would mean pointing 3,000 scrapes at a hobbyist site with no API every time
- * the cache expired. So we crawl it once, slowly and politely, and commit the
+ * Fetching this per page would mean a Spotify search and a Kworb scrape for
+ * each of about 3,000 pages, at around 2 seconds each, and a lot of load on a
+ * small site with no API. So we crawl slowly, once a week, and commit the
  * result.
  *
- * The live /api/artist route is untouched: gameplay still needs the full song
- * list, and that stays fresh per request.
+ * The game itself still calls /api/artist for the full, current song list.
  *
  * Usage:
  *   node scripts/build-artist-snapshot.mjs                 # resume, skip done
@@ -34,10 +31,9 @@ const ARTISTS_PATH = path.join(ROOT, "data", "artists.json");
 const SNAPSHOT_PATH = path.join(ROOT, "data", "artist-snapshot.json");
 const OVERRIDES_PATH = path.join(ROOT, "data", "artist-overrides.json");
 
-// Deliberately gentle. Kworb has no API and no published rate limit, so treat
-// it the way we would want to be treated: a couple of requests in flight and a
-// pause between each one. A full run takes roughly half an hour; it is a
-// once-in-a-while job, not a hot path.
+// Kworb has no API and no published rate limit, so keep the load low: a few
+// requests at a time with a pause between each. A full run takes about half an
+// hour.
 const CONCURRENCY = Number(process.env.SNAPSHOT_CONCURRENCY || 3);
 const DELAY_MS = Number(process.env.SNAPSHOT_DELAY_MS || 350);
 const MAX_RETRIES = 4;
@@ -79,7 +75,7 @@ function foldName(name) {
     .replace(/[^a-z0-9]/g, "");
 }
 
-/** Retries on 429 and 5xx, honouring Retry-After. Everything else surfaces. */
+/** Retries on 429 and 5xx, respecting Retry-After. Other errors are thrown. */
 async function fetchWithRetry(url, options = {}, label = url) {
   let lastError;
   for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
@@ -145,9 +141,9 @@ async function getToken() {
 }
 
 /**
- * Mirrors searchSpotifyArtist in lib/getArtistData.ts: ask for 10 and prefer an
- * exact name match, because Spotify's ranking hands short names to bigger
- * artists ("Jão" returns João Gilberto otherwise).
+ * Same as searchSpotifyArtist in lib/getArtistData.ts: ask for 10 results and
+ * prefer an exact name match. Otherwise Spotify ranks bigger artists first, and
+ * "Jão" returns João Gilberto.
  */
 async function resolveArtist(name) {
   const accessToken = await getToken();
@@ -190,7 +186,7 @@ async function resolveById(spotifyId) {
   return {
     spotifyId: artist.id,
     spotifyName: artist.name,
-    // Pinned by hand, so treat it as verified regardless of name spelling.
+    // Pinned by hand, so count it as a match whatever the spelling.
     exactMatch: true,
     imageUrl: artist.images?.[0]?.url ?? null,
     genres: artist.genres ?? [],
@@ -233,12 +229,9 @@ async function fetchSongs(spotifyId) {
       const link = $cell.find("a");
       if (link.length) {
         if (!title) title = link.text().trim();
-      // Skip the cell holding the track title. Kworb puts the title in a link
-      // and the figures in plain cells, so parsing every cell means a numeric
-      // title becomes a candidate stream count. Because the row takes the
-      // largest number it finds, Slipknot's track "742617000027" was being
-      // read as 742 billion streams, and Yann Tiersen's "16 1 12 5 19 20 9 14 5"
-      // as 16,112 billion. The real record is around 4.5 billion.
+      // Skip the title cell. The row takes the largest number it finds, so a
+      // title made of digits, like Slipknot's "742617000027", would be read as
+      // 742 billion streams. The real record is about 4.5 billion.
         return;
       }
       const parsed = parseStreamCount($cell.text().trim());
@@ -258,9 +251,8 @@ async function fetchSongs(spotifyId) {
 // --- snapshot record ---
 
 async function buildRecord(artist, overrides) {
-  // A hand-pinned Spotify id wins over search. Search cannot disambiguate a
-  // one-letter stage name, "V" ranks Vybz Kartel first, and there is no
-  // heuristic that fixes that, only a human decision recorded once.
+  // A Spotify ID pinned by hand wins over search. Search cannot tell some names
+  // apart: "V" returns Vybz Kartel first.
   const pinned = overrides[artist.slug];
   const resolved = pinned
     ? await resolveById(pinned)
@@ -293,9 +285,8 @@ async function buildRecord(artist, overrides) {
     imageUrl: resolved.imageUrl,
     genres: resolved.genres,
     followers: resolved.followers,
-    // Only the top 10 is committed. The game needs the full list and gets it
-    // live from /api/artist; duplicating hundreds of songs per artist here
-    // would bloat the repo for content nothing renders.
+    // Only the top 10 is stored. The game gets the full list live from
+    // /api/artist, and nothing on the page needs the rest.
     topTen: songs.slice(0, 10).map((s, i) => ({
       rank: i + 1,
       title: s.title,
@@ -327,10 +318,9 @@ async function main() {
     console.log(`${Object.keys(overrides).length} hand-pinned Spotify ids in use`);
   }
 
-  // Always load what we already hold. --force controls which artists get
-  // re-fetched, never whether existing records survive: discarding them here
-  // meant `--force --only kygo` rewrote the file with a single artist and threw
-  // away the other 2,994.
+  // Always load the existing records. --force decides which artists are
+  // fetched again, not which records are kept, so `--force --only kygo` does
+  // not wipe the other artists.
   /** @type {Record<string, object>} */
   let snapshot = fs.existsSync(SNAPSHOT_PATH)
     ? JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf8"))
@@ -341,7 +331,7 @@ async function main() {
 
   let queue = artists.filter((a) => a.slug);
   if (ONLY) queue = queue.filter((a) => ONLY.includes(a.slug));
-  // Retry previous failures on a re-run; they are usually transient.
+  // Retry earlier failures. They are usually temporary.
   if (!FORCE) queue = queue.filter((a) => !snapshot[a.slug] || snapshot[a.slug].error);
   if (LIMIT) queue = queue.slice(0, LIMIT);
 
@@ -359,7 +349,7 @@ async function main() {
   };
 
   async function worker(id) {
-    // Stagger workers so they do not all hit the same host in lockstep.
+    // Stagger the workers so they do not all send at once.
     await sleep(id * DELAY_MS);
 
     while (cursor < queue.length) {

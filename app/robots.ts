@@ -3,12 +3,12 @@ import { MetadataRoute } from "next";
 const baseUrl =
   process.env.NEXT_PUBLIC_BASE_URL || "https://www.topsongs.io";
 
-// Never useful in a search result, and each fetch is a function invocation.
-// /directory?q= is an unbounded space of search-result pages.
+// Of no use in search results, and each fetch costs a function call.
+// /directory?q= can produce endless search result pages.
 const NEVER_CRAWL = ["/api/", "/ingest/", "/directory?q="];
 
-// SEO-tool and scraper crawlers. They send no visitors, and every artist page
-// they fetch is a billed ISR read (roughly 6 x 8 KB units per page).
+// SEO tools and scrapers. They send no visitors, and Vercel bills for every
+// artist page they fetch.
 const NO_VALUE_BOTS = [
   "AhrefsBot",
   "SemrushBot",
@@ -20,9 +20,7 @@ const NO_VALUE_BOTS = [
   "Bytespider",
 ];
 
-// AI crawlers, training and search alike, are deliberately not listed: being
-// in model training data and AI answers is worth the crawl cost, so they fall
-// under the default rule.
+// AI crawlers are allowed. Showing up in AI answers is worth the cost.
 
 export default function robots(): MetadataRoute.Robots {
   return {

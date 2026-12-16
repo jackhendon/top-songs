@@ -65,8 +65,8 @@ function getElapsedSeconds(startedAt: number | null): number {
 }
 
 /**
- * Fires game_start on the player's first move rather than on load, so it
- * counts people who played, not page loads. Returns the patch to apply.
+ * Fires game_start on the player's first move, not on load, so it counts
+ * people who played. Returns the state change to apply.
  */
 function markPlayerStarted(
   state: Pick<GameState, "hasPlayerStarted" | "artistName" | "artistId" | "gameStartedAt">,
@@ -153,13 +153,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { result: "duplicate" }; // Game already won
     }
 
-    // Increment total guesses counter
     set({
       totalGuesses: state.totalGuesses + 1,
       ...markPlayerStarted(state, "guess"),
     });
 
-    // Find all songs that match the guess (handles multiple versions/remasters of the same song)
+    // Find every song that matches, since a song can have several versions.
     const matchingSongs = state.allSongs.filter((song) =>
       matchesSong(guess, song.title, 0.75),
     );
@@ -175,32 +174,29 @@ export const useGameStore = create<GameState>((set, get) => ({
       return { result: "incorrect" };
     }
 
-    // Check if any version of this song was already guessed
+    // Was any version of this song already guessed?
     if (matchingSongs.some((song) => state.guessedTitles.has(song.title))) {
       return { result: "duplicate" };
     }
 
-    // Mark ALL matching versions as guessed so variants don't count as separate guesses
+    // Mark every version as guessed, so versions are not separate guesses.
     const newGuessed = new Set(state.guessedTitles);
     matchingSongs.forEach((song) => newGuessed.add(song.title));
 
-    // Among all matching versions, pick the best-ranked one (lowest rank number)
+    // Use the highest-ranked version.
     const bestSong = matchingSongs.reduce((best, song) =>
       song.rank < best.rank ? song : best,
     );
 
-    // Check if the best-ranked version is in the top 10
     const topTenIndex = state.topTen.findIndex((s) => s.title === bestSong.title);
 
     if (topTenIndex !== -1) {
-      // It's in the top 10!
       const newRevealed = new Set(state.revealedIndices);
       newRevealed.add(topTenIndex);
 
       const newGuessedIndices = new Set(state.guessedIndices);
       newGuessedIndices.add(topTenIndex);
 
-      // Check if game is won
       const isWon = newRevealed.size === 10;
       const newTotalGuesses = state.totalGuesses + 1;
 
@@ -237,7 +233,7 @@ export const useGameStore = create<GameState>((set, get) => ({
 
       return { result: "correct-top10", rank: topTenIndex + 1 };
     } else {
-      // It's a correct song, but not in top 10 (overflow)
+      // A real song, but not in the top 10.
       const newOverflow = [...state.overflowSongs, bestSong];
 
       set({
@@ -281,7 +277,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     });
 
     if (currentLevel === 1) {
-      // Going from first letter → full reveal: add to revealedIndices (but not guessedIndices)
+      // Second hint shows the full title: revealed, but not guessed.
       const newRevealed = new Set(state.revealedIndices);
       newRevealed.add(index);
       const isWon = newRevealed.size === 10;
@@ -295,7 +291,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
   },
 
-  // Give up - reveal all slots
+  // Give up and reveal every slot.
   giveUp: () => {
     const state = get();
     set(markPlayerStarted(state, "give_up"));

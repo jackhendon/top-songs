@@ -2,40 +2,34 @@ import { AUTOCOMPLETE_ARTISTS } from "./artistAutocompleteData";
 import type { ArtistAutocompleteItem } from "./artistAutocomplete";
 
 /**
- * Slugs in the generated artist list were produced by naively folding the
- * artist name, which drops accents and collapses ampersands. Most of the
- * results are ugly but perfectly routable ("bob-marley--the-wailers"); one is
- * not routable at all, because the name folded away to nothing ("¥$" -> "").
+ * The slugs in the artist list were made by stripping accents and symbols from
+ * each name. Most work, even if some look odd ("bob-marley--the-wailers"). A
+ * name made only of symbols ("¥$") gives an empty slug, which cannot work.
  *
- * This module splits the list on that distinction. Anything unroutable is kept
- * out of the sitemap and the directory so we never publish a link that cannot
- * resolve. Anything merely misspelt still ships, renaming those URLs means
- * redirecting pages Google has already indexed, which is a deliberate job
- * rather than a side effect.
+ * Artists without a working slug are left out of the sitemap and directory.
+ * Odd-looking slugs are kept, because changing them would mean redirecting
+ * pages Google has already indexed.
  */
 
-/** A slug that Next can actually route to. */
+/** A slug that works as a URL. */
 function isUsableArtistSlug(slug: string): boolean {
   return slug.length > 0 && /^[a-z0-9-]+$/.test(slug) && !slug.startsWith("-");
 }
 
 /**
- * Every artist safe to link to. Use this rather than AUTOCOMPLETE_ARTISTS
- * anywhere a URL gets built.
+ * Every artist with a working URL. Use this, not AUTOCOMPLETE_ARTISTS, when
+ * building links.
  */
 export const DIRECTORY_ARTISTS: ArtistAutocompleteItem[] =
   AUTOCOMPLETE_ARTISTS.filter((a) => isUsableArtistSlug(a.slug));
 
-/** Artists with no routable slug. Needs a hand-assigned slug to come back. */
+/** Artists with no working slug. Each needs a slug set by hand. */
 const UNROUTABLE_ARTISTS: ArtistAutocompleteItem[] =
   AUTOCOMPLETE_ARTISTS.filter((a) => !isUsableArtistSlug(a.slug));
 
 /**
- * Fails the build if any artist would produce a URL that cannot resolve.
- *
- * This is cheap to enforce now and expensive to notice otherwise: the "¥$"
- * entry folded to an empty slug, which put https://www.topsongs.io/artist/ in
- * the sitemap and a link to nowhere in the directory, and nothing complained.
+ * Fails the build if any artist has no working URL. Otherwise a broken link
+ * would go into the sitemap and the directory with no error.
  */
 export function assertAllSlugsRoutable(): void {
   if (UNROUTABLE_ARTISTS.length === 0) return;

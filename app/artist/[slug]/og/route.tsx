@@ -4,17 +4,14 @@ import { spotifyImage } from "@/lib/format";
 import { QuizSlots, renderOgCard } from "@/lib/ogCard";
 
 /**
- * Link preview card for an artist quiz, at /artist/<slug>/og.
+ * The link preview image for an artist quiz, at /artist/<slug>/og.
  *
- * A route handler rather than an opengraph-image file on purpose. The file
- * convention would prerender nearly 3,000 PNGs at build and store each one as
- * a prerender, which crawlers would then read back like the pages themselves.
- * Here a card is drawn only when a link is actually shared, and the CDN keeps
- * it for a week, so each artist costs at most one render a week.
+ * This is a route rather than an opengraph-image file. The file version would
+ * build nearly 3,000 images at deploy time. Here an image is only drawn when a
+ * link is shared, and the CDN keeps it for a week.
  *
- * Only known artists get a card, so the route cannot be used to render
- * arbitrary text. It names no track: a title here would spoil the game in a
- * group chat before anyone clicks.
+ * Only known artists get an image, so the route cannot render any text it is
+ * given. It names no track, which would give away an answer.
  */
 
 const LATIN = /^[\u0000-\u024F\u2010-\u2019]*$/;
@@ -31,7 +28,7 @@ async function loadImage(url?: string | null): Promise<string | undefined> {
     const bytes = Buffer.from(await res.arrayBuffer());
     return `data:${type};base64,${bytes.toString("base64")}`;
   } catch {
-    // A card without the photo beats no card.
+    // Show the image without the photo rather than fail.
     return undefined;
   }
 }
@@ -46,9 +43,8 @@ export async function GET(
   }
 
   const record = getArtistSnapshot(slug);
-  // The bundled font is Latin only. A name in another script (one artist
-  // today, ヨルシカ) falls back to its romanised catalogue name rather than
-  // rendering as empty boxes.
+  // The font only covers Latin script. A name in another script, such as
+  // ヨルシカ, uses the catalogue's romanised name instead of empty boxes.
   const spotifyName = record?.spotifyName;
   const name =
     spotifyName && LATIN.test(spotifyName) ? spotifyName : record?.name || slug;

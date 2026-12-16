@@ -1,15 +1,13 @@
 /**
- * Daily challenge stats: games played, day streak, best streak and the spread
- * of scores, worked out from results already saved in this browser.
+ * Daily challenge dates and stats: games played, day streak, best streak and
+ * the spread of scores.
  *
- * A day streak is the main reason people come back to a daily game. Nothing
- * new is stored for it. HigherLowerGame already saves each daily result under
- * `topsongs-daily-YYYY-MM-DD` to lock the single attempt, so the history is
- * already there, and players who started before this existed keep their
- * streak.
+ * The stats come from results already saved in this browser. HigherLowerGame
+ * saves each daily under `topsongs-daily-YYYY-MM-DD` to allow one attempt a
+ * day, so nothing extra is stored.
  *
- * Kept free of data imports, like format.ts and share.ts: this runs in client
- * components, and lib/higherLower.ts pulls in the artist snapshot.
+ * No data imports, like format.ts and share.ts. This runs in client
+ * components, and lib/higherLower.ts loads the artist snapshot.
  */
 
 export const DAILY_KEY_PREFIX = "topsongs-daily-";
@@ -19,7 +17,7 @@ export function todayKey(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
-/** Puzzle number, counted from launch so the share text has a referent. */
+/** The puzzle number, counting from launch day. Shown in the share text. */
 const EPOCH = Date.UTC(2026, 7, 25); // 25 Aug 2026
 
 export function puzzleNumber(dayKey: string): number {
@@ -33,16 +31,15 @@ function previousDayKey(dayKey: string): string {
 export interface DailyStats {
   played: number;
   /**
-   * Consecutive days played up to today, or up to yesterday if today is not
-   * played yet: a streak is not broken until the day it could have been kept
-   * is over.
+   * Days in a row played, up to today, or up to yesterday if today is not
+   * played yet. A streak only breaks once a day has passed with no game.
    */
   currentStreak: number;
   bestStreak: number;
   playedToday: boolean;
   /** Mean correct calls per daily, one decimal place. */
   averageScore: number;
-  /** How many dailies ended on each score, index = score. */
+  /** How many dailies ended on each score. The index is the score. */
   scoreCounts: number[];
 }
 
@@ -62,7 +59,7 @@ function readDailyResults(): Map<string, number> {
       }
     }
   } catch {
-    // Storage blocked or a corrupt entry. Stats are a nicety; show what we have.
+    // Storage blocked or a corrupt entry. Show what we have.
   }
   return results;
 }

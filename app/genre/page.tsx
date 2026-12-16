@@ -31,8 +31,8 @@ export default function GenreIndexPage() {
           </p>
         </div>
 
-        {/* Plain links with one class on the list: 200-odd styled cards
-            made this page heavier than an artist page. */}
+        {/* Plain links, styled once on the list. About 200 styled cards made
+            this page bigger than an artist page. */}
         <ul className="columns-2 sm:columns-3 md:columns-4 gap-6 text-sm font-sans [&_li]:py-1 [&_a]:text-text-secondary [&_a]:underline [&_a]:underline-offset-2 [&_a:hover]:text-text-primary">
           {ALL_GENRES.map((genre) => (
             <li key={genre.slug}>

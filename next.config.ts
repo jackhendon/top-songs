@@ -1,13 +1,12 @@
 import type { NextConfig } from "next";
 
-// PostHog's ingestion host, e.g. https://eu.i.posthog.com. Assets live on a
-// sibling host and the dashboard on the same region without the `.i`, so both
-// are derived rather than needing their own environment variables.
+// PostHog's ingestion host, for example https://eu.i.posthog.com. The assets
+// and dashboard hosts are worked out from it, so they need no variables.
 const posthogHost =
   process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://eu.i.posthog.com";
 
-// /ingest proxies straight to this host, so a typo would quietly turn the site
-// into a proxy for somewhere else. Fail the build instead.
+// /ingest forwards to this host, so a typo would make the site a proxy for
+// some other site. Fail the build instead.
 if (!/^https:\/\/[a-z0-9-]+\.i\.posthog\.com$/.test(posthogHost)) {
   throw new Error(
     `NEXT_PUBLIC_POSTHOG_HOST must look like https://<region>.i.posthog.com, got ${JSON.stringify(posthogHost)}`,
@@ -20,19 +19,17 @@ const posthogAssetHost = posthogHost.replace(
 
 // Content Security Policy.
 //
-// Everything the site loads comes from its own origin: PostHog goes through
-// the /ingest rewrite and next/font self-hosts the fonts. The one external
-// resource is artist artwork, hotlinked from Spotify's image CDN.
+// Everything loads from our own domain. PostHog goes through /ingest and
+// next/font serves the fonts. The only outside resource is artist photos from
+// Spotify's image CDN.
 //
-// script-src keeps 'unsafe-inline' on purpose. The App Router inlines its
-// flight data and the theme script, and the alternative (a per-request nonce)
-// forces every page to render dynamically, which would undo the static
-// artist pages. The policy still blocks scripts from any other origin, and
-// object-src, base-uri, form-action and frame-ancestors close the other
-// common injection routes.
+// script-src allows 'unsafe-inline' because the App Router inlines scripts,
+// including the theme script. The alternative, a nonce per request, would stop
+// artist pages being static. Scripts from other domains are still blocked,
+// and object-src, base-uri, form-action and frame-ancestors are locked down.
 //
-// Vercel preview deployments inject the vercel.live feedback toolbar, so it
-// is allowed there and nowhere else.
+// Vercel preview deployments add the vercel.live toolbar, so it is allowed
+// there only.
 const isPreview = process.env.VERCEL_ENV === "preview";
 const vercelLive = isPreview ? " https://vercel.live" : "";
 const contentSecurityPolicy = [
@@ -52,15 +49,12 @@ const contentSecurityPolicy = [
 ].join("; ");
 
 const nextConfig: NextConfig = {
-  // PostHog's ingestion endpoints are sensitive to a trailing-slash redirect
-  // being inserted in front of them.
+  // PostHog's endpoints break if a trailing-slash redirect is added.
   skipTrailingSlashRedirect: true,
 
   async rewrites() {
     return [
-      // Analytics served from our own origin. A request to a known analytics
-      // domain is blocked by every standard blocklist; a request to
-      // /ingest/... on our own domain is not.
+      // Analytics through our own domain, which ad blockers do not block.
       {
         source: "/ingest/static/:path*",
         destination: `${posthogAssetHost}/static/:path*`,
@@ -75,9 +69,7 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       {
-        // Both hosts served 200 with identical content and no canonical.
-        // Search Console is a Domain property, so consolidating on www needs
-        // no re-verification, and www is where the indexed pages already are.
+        // Send the bare domain to www, where the indexed pages already are.
         source: "/:path*",
         has: [{ type: "host", value: "topsongs.io" }],
         destination: "https://www.topsongs.io/:path*",
@@ -86,16 +78,12 @@ const nextConfig: NextConfig = {
       {
         // Redirect old /:slug artist URLs to /artist/:slug.
         //
-        // Every real top-level route has to be listed here or it gets swallowed:
-        // this rule runs before rewrites and before the filesystem, so a missing
-        // entry turns a working page into a 308 to /artist/<page>, which then
-        // 404s because the slug is not an artist. Add to this list when adding a
-        // top-level route.
+        // This rule runs before the app's own routes. Every top-level route
+        // must be in this list, or it will redirect to /artist/<route> and
+        // 404. Add new top-level routes here.
         //
-        // Only single-segment, slug-shaped paths qualify ([a-z0-9-]+, the same
-        // shape every artist slug has). Scanner probes like /wp-login.php,
-        // /.env or /wp-admin/setup.php, and root files like /llms.txt or
-        // /ads.txt, used to be redirected into /artist/* too.
+        // Only single-segment paths shaped like a slug ([a-z0-9-]+) match, so
+        // files like /llms.txt and probes like /wp-login.php are left alone.
         source:
           "/:slug((?!directory|faq|privacy|profile|api|artist|daily|higher-lower|ingest|genre|_next|favicon|robots|sitemap|opengraph-image)[a-z0-9-]+)",
         destination: "/artist/:slug",
@@ -118,8 +106,7 @@ const nextConfig: NextConfig = {
               "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=(), interest-cohort=()",
           },
           { key: "Content-Security-Policy", value: contentSecurityPolicy },
-          // Vercel already sends this on its own domains; stating it here keeps
-          // it if the site ever moves or the platform default changes.
+          // Vercel sends this already. Setting it here keeps it if that changes.
           { key: "Strict-Transport-Security", value: "max-age=63072000" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         ],

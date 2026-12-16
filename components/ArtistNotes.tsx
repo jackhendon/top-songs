@@ -11,24 +11,21 @@ interface ArtistNotesProps {
   faq: FaqEntry[];
   topTen: { rank: number; title: string; totalStreams: number }[];
   related: { slug: string; name: string }[];
-  /** Genre hubs this artist appears on, computed server-side in page.tsx. */
+  /** Genre pages this artist is on, worked out in page.tsx. */
   genres?: { slug: string; label: string }[];
 }
 
 /**
- * The indexable copy under the game on an artist page.
+ * The text under the game on an artist page.
  *
- * This is a client component only for the sake of page weight. It still
- * renders on the server, so the HTML that crawlers and visitors get is the
- * same. The difference is the flight data: a server component's whole element
- * tree (tags, class names, nesting) is written into the page a second time for
- * hydration, while a client component only needs its props, which here are
- * plain strings. Class names are short aliases from globals.css for the same
- * reason. The artist page is billed per 8 KB of HTML on every ISR read,
- * so that second copy mattered.
+ * It is a client component to keep the page small. It still renders on the
+ * server, so the HTML is the same. But a server component's full markup is
+ * sent a second time for hydration, while a client component only sends its
+ * props, which here are plain strings. The short class names in globals.css
+ * are for the same reason: Vercel bills artist pages per 8 KB of HTML.
  *
- * Only import data-free helpers here. lib/artistCopy is fine for types, but a
- * value import from it pulls the full artist directory into the browser.
+ * Only import helpers with no data here. Importing a value from lib/artistCopy
+ * would put the whole artist list in the browser bundle. Types are fine.
  */
 export default function ArtistNotes({
   name,
@@ -107,8 +104,8 @@ export default function ArtistNotes({
               <dt>{entry.question}</dt>
               <dd>
                 {entry.spoiler ? (
-                  // Answer names tracks, so it stays collapsed. In the
-                  // markup and indexable, not visible on load.
+                  // The answer names tracks, so it stays collapsed. Search
+                  // engines can still read it.
                   <details>
                     <summary>Show answer (spoiler)</summary>
                     <p>{entry.answer}</p>

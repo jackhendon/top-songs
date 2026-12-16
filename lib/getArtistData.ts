@@ -47,10 +47,9 @@ export async function getSpotifyAccessToken(): Promise<string> {
 
 // --- Spotify artist search ---
 
-// Spotify's search is fuzzy and ranks by popularity, so a short name loses to
-// a bigger artist with a similar one, "Jão" returned João Gilberto, "bôa"
-// returned Boards of Canada. Comparing on a folded form lets us prefer a real
-// name match over a more popular near-miss.
+// Spotify's search ranks by popularity, so a short name can return a bigger
+// artist with a similar name: "Jão" returned João Gilberto. Comparing names
+// without accents or case lets us prefer the exact match.
 function foldName(name: string): string {
   return name
     .normalize("NFD")
@@ -109,7 +108,7 @@ export async function searchSpotifyArtist(
   };
 }
 
-/** Fetches an artist directly by id, skipping the ambiguity of search. */
+/** Fetches an artist by ID, which avoids picking the wrong search result. */
 async function getSpotifyArtistById(
   spotifyId: string,
   accessToken: string,
@@ -151,14 +150,12 @@ async function fetchArtistData(
   artistName: string,
   spotifyId?: string,
 ): Promise<ArtistData> {
-  // Step 1: Get Spotify access token
+  // 1. Get a Spotify access token.
   const accessToken = await getSpotifyAccessToken();
 
-  // Step 2: Resolve the artist. When the caller already knows the id, use it:
-  // the page holds one from the snapshot, and searching again by name can land
-  // on a different artist for short stage names, which would make the game and
-  // the page disagree about whose songs are being guessed. It also honours any
-  // hand-pinned override, which search cannot see.
+  // 2. Find the artist. Use the ID from the snapshot when there is one, so the
+  // game uses the same artist as the page. A name search can return someone
+  // else for short names, and cannot see IDs pinned by hand.
   const spotifyArtist = spotifyId
     ? await getSpotifyArtistById(spotifyId, accessToken)
     : await searchSpotifyArtist(artistName, accessToken);
@@ -169,7 +166,7 @@ async function fetchArtistData(
 
   console.log(`Found artist: ${spotifyArtist.name} (${spotifyArtist.id})`);
 
-  // Step 3: Scrape Kworb
+  // 3. Read the song list from Kworb.
   const kworkUrl = `https://kworb.net/spotify/artist/${spotifyArtist.id}_songs.html`;
   console.log(`Fetching: ${kworkUrl}`);
 
@@ -215,12 +212,9 @@ async function fetchArtistData(
       const link = $cell.find("a");
       if (link.length > 0) {
         if (!title) title = link.text().trim();
-      // Skip the cell holding the track title. Kworb puts the title in a link
-      // and the figures in plain cells, so parsing every cell means a numeric
-      // title becomes a candidate stream count. Because the row takes the
-      // largest number it finds, Slipknot's track "742617000027" was being
-      // read as 742 billion streams, and Yann Tiersen's "16 1 12 5 19 20 9 14 5"
-      // as 16,112 billion. The real record is around 4.5 billion.
+      // Skip the title cell. The row takes the largest number it finds, so a
+      // title made of digits, like Slipknot's "742617000027", would be read as
+      // 742 billion streams. The real record is about 4.5 billion.
         return;
       }
 
@@ -250,10 +244,9 @@ async function fetchArtistData(
 
   console.log(`Successfully parsed ${songs.length} songs`);
 
-  // Sort by total streams (descending)
+  // Most streamed first, then number the ranks.
   songs.sort((a, b) => b.totalStreams - a.totalStreams);
 
-  // Reassign ranks after sorting
   songs.forEach((song, index) => {
     song.rank = index + 1;
   });

@@ -1,40 +1,38 @@
 name: Refresh artist data
 
-# Stream counts only change on deploy now: /artist/[slug] has revalidate = false
-# and renders from the committed snapshot, so without this the figures on 2,984
-# pages stay frozen at whenever the snapshot was last built.
+# Artist pages render from the committed snapshot and only change on deploy,
+# so this job refreshes the snapshot and pushes it, which triggers a deploy.
 #
-# Runs weekly rather than nightly on purpose. Kworb has no API and no published
-# rate limit, and a full crawl is ~3,000 requests; weekly is neighbourly, and
-# stream counts do not move enough in a day to be worth more.
+# Weekly, not daily. Kworb has no API and a full crawl is about 3,000
+# requests, and stream counts do not change much in a day.
 
 on:
   schedule:
-    # 04:00 UTC on Sundays: low traffic, and a full run takes ~15 minutes.
+    # 04:00 UTC on Sundays, when traffic is low.
     - cron: "0 4 * * 0"
-  # So it can be run by hand after changing the artist list.
+  # To run it by hand after changing the artist list.
   workflow_dispatch:
 
 permissions:
-  # Needed to push the refreshed data back, which is what triggers the deploy.
+  # To push the new data, which triggers the deploy.
   contents: write
-  # Needed to open the alert issue when a run fails.
+  # To open an issue when a run fails.
   issues: write
 
 concurrency:
-  # Never let two crawls run at once: they would fight over the same file.
+  # Never run two crawls at once. They write the same file.
   group: refresh-artist-data
   cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    # The crawl is deliberately slow (concurrency 3, 350ms apart). Give it room
-    # without letting a hung run burn an hour.
+    # The crawl is slow on purpose (3 at a time, 350ms apart). This limit
+    # still stops a stuck run.
     timeout-minutes: 45
 
     steps:
-      # Pinned to commit SHAs: this job holds a token that can push to main.
+      # Pinned to commit SHAs, because this job can push to main.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -51,30 +49,30 @@ jobs:
         env:
           SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
           SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
-        # --force so every artist is re-fetched. Without it the script resumes
-        # and skips everything already held, which would refresh nothing.
+        # --force fetches every artist again. Without it the script skips
+        # artists it already has.
         run: node scripts/build-artist-snapshot.mjs --force
 
       - name: Refuse to ship a failed crawl
-        # The crawl records per-artist failures rather than throwing, so a
-        # Spotify rate-limit or a Kworb outage still "succeeds" and would
-        # otherwise deploy 2,984 pages stripped of their stats and noindexed.
+        # The crawl records failures per artist instead of stopping, so a
+        # Spotify or Kworb outage still looks like success. This check stops
+        # a snapshot that has lost too many artists from being deployed.
         run: |
           node scripts/check-snapshot-health.mjs \
             /tmp/artist-snapshot-before.json \
             data/artist-snapshot.json
 
       - name: Recompute related artists
-        # Similarity is scored from the snapshot's genres and follower counts,
-        # so it has to follow the crawl rather than run independently.
+        # Uses the new snapshot's genres and follower counts, so it runs after
+        # the crawl.
         run: node scripts/build-related-artists.mjs
 
       - name: Check the site still builds with the new data
         env:
           NEXT_PUBLIC_POSTHOG_KEY: ${{ secrets.NEXT_PUBLIC_POSTHOG_KEY }}
           NEXT_PUBLIC_POSTHOG_HOST: ${{ secrets.NEXT_PUBLIC_POSTHOG_HOST }}
-        # Catches a bad slug before the deploy rather than after: the sitemap
-        # asserts every artist is routable and fails the build otherwise.
+        # Catches a bad slug before deploying. The sitemap fails the build if
+        # any artist has no working URL.
         run: npm run build
 
       - name: Commit and push
@@ -103,9 +101,8 @@ jobs:
             "Fixed: the refresh succeeded in ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
 
       - name: Raise an alert
-        # Any failed step lands here: the crawl, the health check refusing a
-        # bad snapshot, the build, or the push. Before this, a failure only
-        # sent GitHub's default email, and two weeks went stale unnoticed.
+        # Runs when any step fails: the crawl, the health check, the build or
+        # the push.
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}

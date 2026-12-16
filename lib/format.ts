@@ -1,3 +1,8 @@
+/**
+ * Formatting helpers. No data imports here: client components use this file,
+ * and importing the artist list would add 130 KB to the browser bundle.
+ */
+
 export function formatTime(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
@@ -50,28 +55,17 @@ export function formatFollowers(count: number): string {
   return count.toLocaleString("en-GB");
 }
 
-/**
- * "The Beatles's" is wrong; it is "The Beatles'". Roughly one artist name in
- * eight ends in s, so this is not an edge case.
- *
- * This lives in format.ts rather than artistCopy.ts deliberately. artistCopy
- * imports artistBios, which imports slugs, which imports the full 2,995-artist
- * directory JSON. A client component importing one helper from artistCopy
- * therefore pulled 130 KB of artist data into the browser bundle on every
- * artist page. Keep this module free of data imports.
- */
+/** "Drake's", but "The Beatles'". About one artist name in eight ends in s. */
 export function possessive(name: string): string {
   return /s$/i.test(name) ? `${name}'` : `${name}'s`;
 }
 
 /**
- * Spotify encodes the rendered size in the first 16 characters of an image id.
- * The API hands back the 640px variant, which is ~62KB, and we display artist
- * avatars at 40px. Swapping the prefix asks the CDN for the 160px file instead,
- * around 7KB, with no other change.
+ * The first 16 characters of a Spotify image ID set its size. The API returns
+ * the 640px image (about 62 KB), but most photos show at 40px, so swap in the
+ * 160px one (about 7 KB).
  *
- * Returns the input untouched if the URL is not the shape we expect, so an
- * unfamiliar host or id simply renders as before.
+ * Any URL that does not look like a Spotify image is returned unchanged.
  */
 const SPOTIFY_IMAGE_SIZES = {
   160: "ab6761610000f178",

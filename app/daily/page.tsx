@@ -7,12 +7,11 @@ import GameSchema from "@/components/GameSchema";
 import { buildChain } from "@/lib/higherLower";
 import { puzzleNumber, todayKey } from "@/lib/dailyStats";
 
-// A new puzzle each UTC day. Everyone gets the same chain, which is the whole
-// point: a streak is only worth sharing if the person you send it to played the
-// identical thing.
+// A new puzzle each UTC day, the same for everyone, so a shared score can be
+// compared.
 //
-// Short window because the date is baked in at generation time: an hourly one
-// would leave the previous day's puzzle up for up to an hour past midnight UTC.
+// The date is fixed when the page is built, so rebuild every minute. Hourly
+// would leave yesterday's puzzle up for up to an hour after midnight UTC.
 export const revalidate = 60;
 
 const DAILY_LENGTH = 15;
@@ -35,17 +34,17 @@ const FAQ = [
   {
     question: "When does the daily challenge reset?",
     answer:
-      "At midnight UTC. The puzzle number goes up by one and a new chain is generated from that date, so the change happens at the same moment everywhere rather than at your local midnight.",
+      "At midnight UTC, at the same moment everywhere, not at your local midnight. The puzzle number goes up by one.",
   },
   {
     question: "Does everyone get the same puzzle?",
     answer:
-      "Yes. The chain is generated from the date itself, so every player on a given day sees the same songs in the same order. That is what makes a shared streak worth comparing.",
+      "Yes. The songs are picked using the date, so everyone sees the same songs in the same order that day, and you can compare streaks with friends.",
   },
   {
     question: "Can I play more than once a day?",
     answer:
-      "Not the daily. One attempt is what makes the score mean anything, so your result is saved in your browser and shown instead of the game if you come back. If you want to keep playing, the unlimited mode runs as long as you can.",
+      "Not the daily. You get one attempt, so your result is saved in your browser and shown if you come back. To keep playing, try the unlimited mode.",
   },
   {
     question: "How long does it take?",

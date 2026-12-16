@@ -1,14 +1,11 @@
 /**
- * Serialises JSON-LD for injection into a <script> element.
+ * Turns JSON-LD into a string that is safe inside a <script> element.
  *
- * JSON.stringify does not escape "</script", "<!--", or the line separators
- * U+2028 and U+2029, so a value containing any of them closes the element early
- * and everything after it is parsed as markup. That was a live XSS on the
- * artist pages, where track titles come from scraping and three real ones
- * already contain a raw "<".
+ * JSON.stringify does not escape "</script", "<!--" or the line separators
+ * U+2028 and U+2029, so a value containing one can end the element early and
+ * inject markup. Track titles come from scraping, and some contain "<".
  *
- * Escaping to \\u00XX leaves the JSON semantically identical while making it
- * impossible to break out of the element.
+ * Escaping them as \\u00XX gives the same JSON with no way out of the element.
  */
 export function toJsonLd(value: unknown): string {
   return JSON.stringify(value)
@@ -25,9 +22,8 @@ export interface FaqEntry {
 }
 
 /**
- * FAQPage markup. Google requires the answers to be visible on the page, so
- * only pass questions that are actually rendered: the artist pages once shipped
- * markup describing three questions that appeared nowhere in the document.
+ * FAQPage markup. Google requires the answers to be on the page, so only pass
+ * questions that are rendered.
  */
 export function faqPageSchema(faq: FaqEntry[]) {
   return {

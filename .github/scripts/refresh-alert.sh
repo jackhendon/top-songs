@@ -4,10 +4,9 @@
 #   refresh-alert.sh open  "<title>" "<body>"
 #   refresh-alert.sh close "<comment>"
 #
-# One labelled issue at a time: a repeat failure comments on the open issue
-# rather than opening another, and the next good run closes it. Opening an
-# issue that mentions the repo owner reaches them by email and in the GitHub
-# app, which the default failed-workflow email did not do reliably.
+# Only one alert issue is open at a time. Another failure adds a comment to
+# it, and the next good run closes it. The issue mentions the repo owner, so
+# they get an email and a GitHub notification.
 set -euo pipefail
 
 LABEL="data-refresh-alert"

@@ -3,14 +3,11 @@ import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 /**
- * Link preview cards (Open Graph and Twitter images), 1200 x 630.
+ * Link preview images (Open Graph and Twitter), 1200 x 630. One template for
+ * every page.
  *
- * A shared result is mostly read as a link preview in a group chat or a feed,
- * and until now /daily and /higher-lower had no image at all while artist
- * pages showed a bare Spotify photo. One template keeps every card on brand.
- *
- * Fonts are read from assets/og rather than fetched, so rendering needs no
- * network. Plus Jakarta Sans is the site's display face (OFL licensed).
+ * Fonts are read from assets/og, so drawing an image needs no network. Plus
+ * Jakarta Sans is the site's heading font (OFL licence).
  */
 
 import { OG_SIZE } from "./ogSize";
@@ -39,7 +36,7 @@ async function loadFonts() {
   ];
 }
 
-/** Ten numbered empty slots in a row, the quiz board in miniature. */
+/** Ten numbered empty slots in a row, like a small quiz board. */
 export function QuizSlots() {
   return (
     <div style={{ display: "flex", gap: 12 }}>

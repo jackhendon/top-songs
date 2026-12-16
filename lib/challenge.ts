@@ -6,14 +6,13 @@ import {
 } from "./share";
 
 /**
- * Challenge links: a shared result carries the sender's score, so whoever opens
- * it plays against a number rather than just landing on a game.
+ * Challenge links. A shared result includes the sender's score, so the person
+ * who opens it has a score to beat.
  *
- * Read in the browser after mount, never on the server. Artist pages and
- * /higher-lower are static, and reading the query string server-side would
- * make every one of them render per request.
+ * Only read in the browser. Artist pages and /higher-lower are static, and
+ * reading the query string on the server would render them on every request.
  *
- * Kept free of data imports for the same reason as share.ts.
+ * No data imports, for the same reason as share.ts.
  */
 
 export interface Challenge {
@@ -24,12 +23,11 @@ export interface Challenge {
 export type ChallengeOutcome = "beat" | "tied" | "lost";
 
 /**
- * The challenge in the current URL, or null. Anything malformed or out of
- * range is ignored rather than shown: the number is user-editable, and a
- * challenge of 9999 would just read as broken.
+ * The challenge in the current URL, or null. Bad or out-of-range scores are
+ * ignored, since anyone can edit the URL.
  *
- * For the daily, a link from another day's puzzle is not a challenge on
- * today's, so `puzzleNumber` must match.
+ * For the daily, `puzzleNumber` must match, because a link to another day's
+ * puzzle is not a challenge on today's.
  */
 export function readChallenge(opts: {
   max: number;

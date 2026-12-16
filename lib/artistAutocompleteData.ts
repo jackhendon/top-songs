@@ -1,6 +1,5 @@
-// Source of truth is data/artists.json, so the same list is readable by the
-// app and by scripts/build-artist-snapshot.mjs without either having to parse
-// the other's format.
+// The artist list lives in data/artists.json, so the app and
+// scripts/build-artist-snapshot.mjs read the same file.
 //
 // Source: https://kworb.net/spotify/artists.html
 import artists from "@/data/artists.json";

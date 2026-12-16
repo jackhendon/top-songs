@@ -9,22 +9,16 @@ const baseUrl =
 const DIRECTORY_PAGE_SIZE = 100;
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  // Runs during the build that generates the sitemap, so a bad slug fails the
-  // deploy rather than shipping a dead URL to Google.
+  // Runs during the build, so a bad slug fails the deploy instead of putting a
+  // broken URL in the sitemap.
   assertAllSlugsRoutable();
 
-  // lastmod is only given where it is true. It used to be new Date() on every
-  // entry, so every deploy (README edits included) told crawlers all ~3,000
-  // URLs had changed. Search engines ignore lastmod that is not consistently
-  // accurate, and the ones that do trust it recrawl the whole site.
-  //
-  // Artist pages: the date the snapshot last fetched that artist, which is
-  // when its stream counts last changed. Everything else has no single
-  // content date, so it gets none.
+  // Only give lastmod when it is accurate, or search engines stop trusting it.
+  // For artist pages it is the date the artist's data was last fetched. Other
+  // pages get none.
 
-  // Only artists we hold streaming data for. The rest are noindexed, so
-  // listing them would be asking Google to crawl pages we have told it to
-  // ignore, and those are the pages already counted as soft 404s.
+  // Only artists with streaming data. The others are kept out of search
+  // results, so they are not listed.
   const artistEntries = DIRECTORY_ARTISTS.filter(({ slug }) =>
     hasStats(getArtistSnapshot(slug)),
   ).map(({ slug }) => ({
@@ -33,8 +27,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.8 as const,
   }));
 
-  // The directory is the only crawl path to the ~2,800 artists no artist page
-  // links to, so every page of it needs to be discoverable.
+  // Some artists are only linked from the directory, so list all its pages.
   const directoryPageCount = Math.ceil(
     DIRECTORY_ARTISTS.length / DIRECTORY_PAGE_SIZE,
   );
@@ -54,9 +47,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
     ...directoryEntries,
     ...artistEntries,
     {
-      // Both games are real pages with their own search intent ("higher or
-      // lower music game", "daily music quiz"), so they belong in the sitemap
-      // rather than being reachable only through the header.
+      // People search for both games ("higher or lower music game", "daily
+      // music quiz"), so list them.
       url: `${baseUrl}/daily`,
       priority: 0.8,
     },
@@ -64,8 +56,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
       url: `${baseUrl}/higher-lower`,
       priority: 0.8,
     },
-    // Genre hubs: the second crawl path into the artist pages, and the pages
-    // most likely to answer "biggest <genre> artists" style queries.
+    // Genre pages, which link to artist pages and answer searches like
+    // "biggest <genre> artists".
     {
       url: `${baseUrl}/genre`,
       priority: 0.7,

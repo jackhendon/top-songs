@@ -2,14 +2,12 @@ import { ALL_GENRES } from "@/lib/genres";
 import { INDEXABLE_SLUGS, getArtistSnapshot } from "@/lib/artistSnapshot";
 
 /**
- * /llms.txt, the plain-text site summary that AI answer engines look for
- * (https://llmstxt.org). It tells them what the site is, where the figures
- * come from, and which pages hold which data, so a question like "what are
- * the most streamed corridos tumbados artists" can be answered from, and cited
- * to, the right genre page.
+ * /llms.txt, a plain-text summary of the site for AI tools
+ * (https://llmstxt.org). It says what the site is, where the numbers come from
+ * and which pages hold what, so an AI answer can cite the right page.
  *
- * Built at deploy from the same snapshot as the pages, so it never drifts.
- * Names no track titles, for the same reason the pages hide them on load.
+ * Built at deploy time from the same snapshot as the pages. It names no
+ * tracks, because those are the quiz answers.
  */
 
 export const dynamic = "force-static";

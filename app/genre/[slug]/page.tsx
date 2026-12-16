@@ -17,8 +17,8 @@ export function generateStaticParams() {
   return ALL_GENRES.map((genre) => ({ slug: genre.slug }));
 }
 
-// The set of genres is fixed by the snapshot, so anything else is a 404 rather
-// than a function invocation, and nothing here changes between deploys.
+// The genres come from the snapshot, so any other slug is a 404 without a
+// function call, and pages only change on deploy.
 export const dynamicParams = false;
 export const revalidate = false;
 
@@ -51,8 +51,8 @@ export default async function GenrePage({ params }: PageProps) {
   const related = relatedGenres(genre);
   const pageUrl = `${baseUrl}/genre/${slug}`;
 
-  // Only names and stream totals, never a track title: this page is indexed
-  // and readable on load, and a song name here would give away a quiz answer.
+  // Artist names and stream totals only. A track title here would give away a
+  // quiz answer.
   const intro =
     `We track ${artists.length} ${label} artists on Spotify, with a combined ` +
     `${formatStreams(genre.totalStreams)} streams across their ten biggest songs. ` +
@@ -143,10 +143,9 @@ export default async function GenrePage({ params }: PageProps) {
             {label} artists ranked by streams
           </h2>
           <div className="overflow-x-auto">
-            {/* Styling sits on the table rather than on every cell: the
-                biggest genres run past 100 rows, and per-cell class lists were
-                most of the page weight, twice over once the RSC payload
-                repeats them. */}
+            {/* Styles are set on the table, not on each cell. The biggest
+                genres have over 100 rows, and classes on every cell made up
+                most of the page size. */}
             <table className="w-full text-sm text-left tabular-nums [&_th]:py-1 [&_th]:pr-3 [&_th]:font-medium [&_td]:py-1.5 [&_td]:pr-3 [&_tbody_tr]:border-t [&_tbody_tr]:border-border-primary [&_td]:text-text-secondary [&_td:nth-child(n+3)]:text-right [&_th:nth-child(n+3)]:text-right [&_td:nth-child(4)]:hidden [&_th:nth-child(4)]:hidden sm:[&_td:nth-child(4)]:table-cell sm:[&_th:nth-child(4)]:table-cell [&_a]:text-text-primary [&_a]:underline [&_a]:underline-offset-2">
               <caption className="sr-only">
                 {`${label} artists ranked by combined Spotify streams of their top 10 songs`}

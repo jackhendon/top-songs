@@ -1,2 +1,2 @@
-/** Link preview image size, shared by the cards and the metadata that points at them. */
+/** Link preview image size, used by the images and the page metadata. */
 export const OG_SIZE = { width: 1200, height: 630 };

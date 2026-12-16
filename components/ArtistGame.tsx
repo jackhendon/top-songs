@@ -19,9 +19,8 @@ interface ArtistGameProps {
   artistImage?: string;
   slug: string;
   /**
-   * Passed down from the server rather than looked up here: the related-artist
-   * map is keyed off the 3MB snapshot, which must never reach the browser.
-   * Twelve {slug, name} pairs is all that crosses the boundary.
+   * Passed in from the server, because looking them up needs the 3 MB
+   * snapshot, which must not reach the browser.
    */
   relatedArtists?: { slug: string; name: string }[];
   children?: React.ReactNode;
@@ -42,7 +41,7 @@ export default function ArtistGame({
 
   const { resetGame } = useGameStore();
 
-  // 40px slot, so ask Spotify for its 160px file rather than the 640px default.
+  // Shown at 40px, so ask Spotify for the 160px file, not the 640px one.
   const artistImageUrl = spotifyImage(artistImage);
 
   const fetchAndStart = useCallback(async () => {
@@ -50,8 +49,8 @@ export default function ArtistGame({
       setLoading(true);
       setError(null);
 
-      // artistId comes from the snapshot, so the game resolves the same artist
-      // the page rendered rather than re-running an ambiguous name search.
+      // artistId comes from the snapshot, so the game gets the same artist as
+      // the page, not the result of a fresh name search.
       const query = artistId
         ? `name=${encodeURIComponent(artistName)}&id=${encodeURIComponent(artistId)}`
         : `name=${encodeURIComponent(artistName)}`;
@@ -73,8 +72,7 @@ export default function ArtistGame({
         data.topTen,
       );
 
-      // No artist_search here. Landing on an artist page is not a search, and
-      // a home-page search had already fired one, so this double-counted.
+      // No artist_search here. Landing on an artist page is not a search.
       // startGame sends quiz_loaded.
       setLoading(false);
     } catch (err) {
@@ -100,7 +98,6 @@ export default function ArtistGame({
     fetchAndStart();
   };
 
-  // Error state
   if (error) {
     return (
       <div className="min-h-screen flex flex-col bg-bg-primary">
@@ -119,7 +116,6 @@ export default function ArtistGame({
     );
   }
 
-  // Loading skeleton
   if (loading) {
     return (
       <div className="min-h-screen flex flex-col bg-bg-primary">
@@ -180,7 +176,6 @@ export default function ArtistGame({
     );
   }
 
-  // Game loaded
   return (
     <div className="min-h-screen flex flex-col bg-bg-primary">
       <Header logoHref="/" showNewArtist onReset={handleReset} asHeading={false} />
