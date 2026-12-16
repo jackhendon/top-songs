@@ -124,6 +124,8 @@ export default function HigherLowerGame({
   const challengeTracked = useRef(false);
 
   useEffect(() => {
+    // The query string is only readable in the browser; see lib/challenge.ts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setChallenge(
       readChallenge({
         max: mode === "daily" ? initialChain.length - 1 : 1000,
