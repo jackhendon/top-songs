@@ -78,7 +78,7 @@ export async function generateMetadata({
       // Carries a real per-artist fact so the snippet differs page to page,
       // but names no track: a title here would spoil the game in the search
       // result, before anyone even clicks through.
-      description: `${possessive(name)} 10 most streamed songs on Spotify, ranked by total plays. The biggest has ${formatStreams(biggest.totalStreams)}. See the full list with stream counts, or test yourself first in the free quiz.`,
+      description: `${possessive(name)} 10 most streamed songs on Spotify, ranked by total plays. The biggest has ${formatStreams(biggest.totalStreams)}. Guess the songs in the free quiz, or see the full list with stream counts.`,
       alternates: { canonical: `/artist/${slug}` },
       openGraph: {
         title: `${name} Top Songs Quiz`,
