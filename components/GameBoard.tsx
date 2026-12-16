@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useGameStore, getHintsUsed } from "@/lib/gameStore";
 import {
@@ -8,7 +8,10 @@ import {
   trackModeSwitch,
   trackNextArtist,
   trackShare,
+  trackChallengeResult,
 } from "@/lib/analytics";
+import { compareToChallenge, readChallenge, type Challenge } from "@/lib/challenge";
+import ChallengeBanner from "./ChallengeBanner";
 import { formatTime, possessive, pluralize, spotifyImage } from "@/lib/format";
 import { buildQuizShare, shareResult } from "@/lib/share";
 import { Check, Clock, ExternalLink, Flag, Hash, Lightbulb, Music2, RotateCcw, Share2, TrendingUp, Trophy } from "lucide-react";
@@ -49,6 +52,26 @@ export default function GameBoard({
   const score = guessedIndices.size;
   const hintsUsed = getHintsUsed(hintLevels);
   const gameOver = isGameWon || isGaveUp;
+
+  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  const challengeTracked = useRef(false);
+
+  useEffect(() => {
+    // The query string is only readable in the browser; see lib/challenge.ts.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setChallenge(readChallenge({ max: 10 }));
+  }, []);
+
+  useEffect(() => {
+    if (!gameOver || !challenge || challengeTracked.current) return;
+    challengeTracked.current = true;
+    trackChallengeResult({
+      mode: "quiz",
+      score,
+      challengeScore: challenge.score,
+      outcome: compareToChallenge(score, challenge),
+    });
+  }, [gameOver, challenge, score]);
 
   const [confirmingGiveUp, setConfirmingGiveUp] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -112,6 +135,15 @@ export default function GameBoard({
 
   return (
     <div className="space-y-3">
+      {challenge && (
+        <ChallengeBanner
+          challenge={challenge}
+          format={(n) => `${n}/10`}
+          subject={artistName}
+          finalScore={gameOver ? score : undefined}
+        />
+      )}
+
       {/* Now Playing Header - compact */}
       <div className="flex items-center gap-3 px-1">
         {artistImage && (

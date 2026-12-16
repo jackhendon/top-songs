@@ -17,6 +17,11 @@ const SITE_ORIGIN = "https://www.topsongs.io";
 export const SHARE_REF_PARAM = "ref";
 export const SHARE_REF_VALUE = "share";
 
+// The sender's score, and for the daily its puzzle number, so the recipient
+// plays against a target. Read by lib/challenge.ts.
+export const SHARE_SCORE_PARAM = "s";
+export const SHARE_PUZZLE_PARAM = "p";
+
 export interface SharePayload {
   /** The message, without the link. */
   text: string;
@@ -24,8 +29,18 @@ export interface SharePayload {
   url: string;
 }
 
-function shareUrl(path: string): string {
-  return `${SITE_ORIGIN}${path}?${SHARE_REF_PARAM}=${SHARE_REF_VALUE}`;
+function shareUrl(
+  path: string,
+  challenge?: { score: number; puzzleNumber?: number },
+): string {
+  const params = new URLSearchParams({ [SHARE_REF_PARAM]: SHARE_REF_VALUE });
+  if (challenge) {
+    params.set(SHARE_SCORE_PARAM, String(challenge.score));
+    if (challenge.puzzleNumber !== undefined) {
+      params.set(SHARE_PUZZLE_PARAM, String(challenge.puzzleNumber));
+    }
+  }
+  return `${SITE_ORIGIN}${path}?${params.toString()}`;
 }
 
 function grid(cells: boolean[]): string {
@@ -69,7 +84,7 @@ export function buildQuizShare(props: {
     challenge,
   ].join("\n");
 
-  return { text, url: shareUrl(`/artist/${props.slug}`) };
+  return { text, url: shareUrl(`/artist/${props.slug}`, { score }) };
 }
 
 export function buildHigherLowerShare(props: {
@@ -99,7 +114,10 @@ export function buildHigherLowerShare(props: {
 
   return {
     text,
-    url: shareUrl(props.mode === "daily" ? "/daily" : "/higher-lower"),
+    url: shareUrl(props.mode === "daily" ? "/daily" : "/higher-lower", {
+      score: props.streak,
+      puzzleNumber: props.mode === "daily" ? props.puzzleNumber : undefined,
+    }),
   };
 }
 

@@ -46,7 +46,7 @@ use them to decide someone is human, and never as a completion denominator.
 | `$pageview`, `$pageleave` | Every navigation | PostHog defaults |
 | `quiz_loaded` | Artist quiz data loaded and the board is ready | `artist_name`, `artist_id` |
 | `hl_loaded` | /daily or /higher-lower ready | `mode` (`daily`, `unlimited`), `puzzle_number`, `already_played` |
-| `share_arrival` | A page opened from a shared result link (`?ref=share`) | `landing_path` |
+| `share_arrival` | A page opened from a shared result link (`?ref=share`) | `landing_path`, `challenge_score` (the sender's score, from `?s=`; absent on older links) |
 | `profile_view` | /profile opened | `games_played` |
 | `error` | A failed fetch, including 429s | `error_type`, `error_message`, context |
 
@@ -62,7 +62,8 @@ use them to decide someone is human, and never as a completion denominator.
 | `game_won` | All 10 slots revealed by guessing or hints | `total_guesses`, `time_seconds`, `overflow_count` |
 | `game_abandoned` | Gave up, or left the page after at least one guess | `guesses_used`, `slots_revealed` |
 | `hl_start` | First higher or lower call of a run | `mode`, `puzzle_number` |
-| `hl_end` | Run over: a wrong call, or the daily chain completed | `mode`, `streak`, `puzzle_number` |
+| `hl_end` | Run over: a wrong call, or the daily chain completed | `mode`, `streak`, `puzzle_number`, `day_streak` (daily only: consecutive days played in this browser, today included) |
+| `challenge_result` | Someone who arrived from a challenge link finished their game. Not sent for a daily finished before the visit | `mode` (`quiz`, `daily`, `higher-lower`), `score`, `challenge_score`, `outcome` (`beat`, `tied`, `lost`) |
 | `share` | Result shared or copied | `artist_name`, `platform`, `mode`, `score` |
 | `next_artist_click` | End screen link to another artist | `from_artist`, `to_slug`, `outcome` |
 | `mode_switch` | Quiz end screen link to higher/lower | `from_artist`, `score` |
@@ -119,6 +120,21 @@ SELECT toDate(timestamp) AS day,
        uniq(properties.$session_id) AS all_players
 FROM events
 WHERE event IN ('game_start', 'hl_start')
+  AND timestamp >= now() - INTERVAL 30 DAY
+GROUP BY day ORDER BY day
+```
+
+**Challenge loop:** shared links carry the sender's score (`?ref=share&s=7`,
+plus `&p=<puzzle>` on the daily). Follow `share_arrival` with a
+`challenge_score`, then `challenge_result`, then `share` in the same session.
+
+```sql
+SELECT toDate(timestamp) AS day,
+       uniqIf(properties.$session_id, event = 'share_arrival' AND properties.challenge_score IS NOT NULL) AS challenged,
+       uniqIf(properties.$session_id, event = 'challenge_result') AS finished,
+       uniqIf(properties.$session_id, event = 'challenge_result' AND properties.outcome = 'beat') AS beat_it
+FROM events
+WHERE event IN ('share_arrival', 'challenge_result')
   AND timestamp >= now() - INTERVAL 30 DAY
 GROUP BY day ORDER BY day
 ```
