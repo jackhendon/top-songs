@@ -58,8 +58,13 @@ const nextConfig: NextConfig = {
         // entry turns a working page into a 308 to /artist/<page>, which then
         // 404s because the slug is not an artist. Add to this list when adding a
         // top-level route.
+        //
+        // Only single-segment, slug-shaped paths qualify ([a-z0-9-]+, the same
+        // shape every artist slug has). Scanner probes like /wp-login.php,
+        // /.env or /wp-admin/setup.php, and root files like /llms.txt or
+        // /ads.txt, used to be redirected into /artist/* too.
         source:
-          "/:slug((?!directory|faq|privacy|profile|api|artist|daily|higher-lower|ingest|_next|favicon|robots|sitemap).+)",
+          "/:slug((?!directory|faq|privacy|profile|api|artist|daily|higher-lower|ingest|genre|_next|favicon|robots|sitemap)[a-z0-9-]+)",
         destination: "/artist/:slug",
         permanent: true,
       },
