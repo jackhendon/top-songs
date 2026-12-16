@@ -170,6 +170,83 @@
 }
 
 @layer components {
+  /*
+    Artist page copy. These pages are prerendered and every server-rendered
+    element is written twice, once as HTML and once in the React flight data,
+    so a long utility list on a repeated element costs its bytes many times
+    over per page. ISR reads are billed per 8 KB, so the short names below keep
+    the HTML under a unit boundary. Each one is a plain alias for the utilities
+    it replaced.
+  */
+  .notes {
+    @apply max-w-2xl mx-auto px-4 pb-10 space-y-8;
+  }
+  .notes-block {
+    @apply space-y-3;
+  }
+  .notes-h1 {
+    @apply text-xl font-display font-extrabold text-text-primary tracking-[-0.02em];
+  }
+  .notes-h2 {
+    @apply text-lg font-display font-semibold text-text-primary;
+  }
+  .notes-p {
+    @apply text-sm text-text-secondary leading-relaxed;
+  }
+  .notes-small {
+    @apply text-xs text-text-faint font-sans;
+  }
+
+  .top-ten {
+    @apply w-full text-sm text-left;
+  }
+  .top-ten thead tr {
+    @apply text-text-muted font-sans;
+  }
+  .top-ten th {
+    @apply py-1 pr-3 font-medium;
+  }
+  .top-ten tbody tr {
+    /* The old markup also listed border-border-primary, which is not a
+       defined colour, so the border has always used the base colour. */
+    @apply border-t;
+  }
+  .top-ten td {
+    @apply py-1.5 pr-3;
+  }
+  .top-ten td:first-child {
+    @apply text-text-muted tabular-nums;
+  }
+  .top-ten td:nth-child(2) {
+    @apply text-text-primary;
+  }
+  .top-ten th:last-child,
+  .top-ten td:last-child {
+    @apply pr-0 text-right;
+  }
+  .top-ten td:last-child {
+    @apply text-text-secondary tabular-nums;
+  }
+
+  .faq {
+    @apply space-y-4;
+  }
+  .faq > div {
+    @apply space-y-1;
+  }
+  .faq dt {
+    @apply text-sm font-sans font-semibold text-text-primary;
+  }
+  .faq dd {
+    @apply text-sm text-text-secondary leading-relaxed;
+  }
+  .faq summary {
+    @apply cursor-pointer text-mustard dark:text-mint;
+  }
+  .faq dd p {
+    @apply mt-1;
+  }
+
   .card {
     @apply bg-card-surface rounded-card shadow-card;
     border: 1px solid var(--raw-card-border);

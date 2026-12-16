@@ -25,7 +25,7 @@ export default function AnalyticsPreference() {
           ? "Checking your analytics preference..."
           : optedOut
             ? "You are opted out. No analytics events are being sent from this browser."
-            : "Anonymous analytics are on. No account, no cookies, and nothing stored beyond this browser tab. PostHog receives your IP address as part of each event."}
+            : "Anonymous analytics are on. No account and no cookies. The only thing kept beyond this tab is a visit count with no identifier. PostHog receives your IP address as part of each event."}
       </p>
       <button
         onClick={toggle}

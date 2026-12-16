@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Sparkles, TrendingUp } from "lucide-react";
 import { puzzleNumber, todayKey } from "@/lib/higherLower";
+import DailyStreakBadge from "./DailyStreakBadge";
 
 /**
  * The other two games, offered on the homepage.
@@ -35,6 +36,7 @@ export default function ModePicker() {
               Puzzle #{puzzleNumber(today)}. Same chain for everyone, one
               attempt. Higher or lower on Spotify streams.
             </span>
+            <DailyStreakBadge />
           </span>
         </Link>
 

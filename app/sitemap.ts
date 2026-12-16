@@ -12,7 +12,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // deploy rather than shipping a dead URL to Google.
   assertAllSlugsRoutable();
 
-  const lastModified = new Date();
+  // lastmod is only given where it is true. It used to be new Date() on every
+  // entry, so every deploy (README edits included) told crawlers all ~3,000
+  // URLs had changed. Search engines ignore lastmod that is not consistently
+  // accurate, and the ones that do trust it recrawl the whole site.
+  //
+  // Artist pages: the date the snapshot last fetched that artist, which is
+  // when its stream counts last changed. Everything else has no single
+  // content date, so it gets none.
 
   // Only artists we hold streaming data for. The rest are noindexed, so
   // listing them would be asking Google to crawl pages we have told it to
@@ -21,7 +28,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     hasStats(getArtistSnapshot(slug)),
   ).map(({ slug }) => ({
     url: `${baseUrl}/artist/${slug}`,
-    lastModified,
+    lastModified: getArtistSnapshot(slug)?.fetchedAt,
     priority: 0.8 as const,
   }));
 
@@ -34,7 +41,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { length: directoryPageCount },
     (_, i) => ({
       url: i === 0 ? `${baseUrl}/directory` : `${baseUrl}/directory?page=${i + 1}`,
-      lastModified,
       priority: i === 0 ? (0.9 as const) : (0.5 as const),
     }),
   );
@@ -42,7 +48,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   return [
     {
       url: baseUrl,
-      lastModified,
       priority: 1.0,
     },
     ...directoryEntries,
@@ -52,17 +57,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
       // lower music game", "daily music quiz"), so they belong in the sitemap
       // rather than being reachable only through the header.
       url: `${baseUrl}/daily`,
-      lastModified,
       priority: 0.8,
     },
     {
       url: `${baseUrl}/higher-lower`,
-      lastModified,
       priority: 0.8,
     },
     {
       url: `${baseUrl}/faq`,
-      lastModified,
       priority: 0.4,
     },
   ];
