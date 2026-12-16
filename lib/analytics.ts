@@ -1,11 +1,22 @@
-import posthog from "posthog-js";
+import type { PostHog } from "posthog-js";
 import { SHARE_REF_PARAM, SHARE_REF_VALUE } from "./share";
 
 const OPT_OUT_KEY = "analytics-opt-out";
 const VISITOR_KEY = "top-songs-visitor";
 const VISIT_COUNTED_KEY = "top-songs-visit-counted";
 
+/**
+ * True once analytics has been asked to start, which is before PostHog itself
+ * has loaded. posthog-js is ~84 KB gzipped, so it is loaded with a dynamic
+ * import after the page has hydrated rather than shipped in the bundle every
+ * page waits on. Events fired in the meantime wait in `pending`.
+ */
 let initialized = false;
+let client: PostHog | null = null;
+let pending: [string, Record<string, unknown> | undefined][] = [];
+const MAX_PENDING = 50;
+/** An opt-out that arrived while PostHog was still loading. */
+let optOutWhileLoading = false;
 
 /**
  * Bumped whenever an event's meaning changes, and sent on every event as
@@ -114,10 +125,17 @@ export function setOptedOut(optedOut: boolean) {
     return;
   }
 
+  if (!client) {
+    // Still loading: startPostHog checks this before it initialises.
+    optOutWhileLoading = optedOut;
+    if (optedOut) pending = [];
+    return;
+  }
+
   if (optedOut) {
-    posthog.opt_out_capturing();
+    client.opt_out_capturing();
   } else {
-    posthog.opt_in_capturing();
+    client.opt_in_capturing();
   }
 }
 
@@ -129,6 +147,25 @@ export function initPostHog() {
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
 
   if (!key) return;
+
+  initialized = true;
+  optOutWhileLoading = false;
+  import("posthog-js")
+    .then(({ default: posthog }) => startPostHog(posthog, key))
+    .catch(() => {
+      // Chunk failed to load (offline, flaky network). Analytics is optional;
+      // drop what was queued and allow a later retry.
+      initialized = false;
+      pending = [];
+    });
+}
+
+function startPostHog(posthog: PostHog, key: string) {
+  if (optOutWhileLoading) {
+    initialized = false;
+    pending = [];
+    return;
+  }
 
   posthog.init(key, {
     // First-party path, rewritten to PostHog in next.config.ts. Requests to a
@@ -172,7 +209,7 @@ export function initPostHog() {
     debug: (process.env.NODE_ENV as string) === "development",
   });
 
-  initialized = true;
+  client = posthog;
 
   posthog.register({ event_schema: EVENT_SCHEMA });
   watchForFirstInteraction();
@@ -188,11 +225,19 @@ export function initPostHog() {
   }
 
   trackShareArrival();
+
+  const queued = pending;
+  pending = [];
+  for (const [event, properties] of queued) posthog.capture(event, properties);
 }
 
 function capture(event: string, properties?: Record<string, unknown>) {
   if (typeof window === "undefined" || !initialized) return;
-  posthog.capture(event, properties);
+  if (!client) {
+    if (pending.length < MAX_PENDING) pending.push([event, properties]);
+    return;
+  }
+  client.capture(event, properties);
 }
 
 const INTERACTED_KEY = "top-songs-interacted";
