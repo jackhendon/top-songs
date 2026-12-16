@@ -393,11 +393,14 @@ export function trackHigherLowerEnd(props: {
   mode: "daily" | "unlimited";
   streak: number;
   puzzleNumber?: number;
+  /** Daily only: consecutive days played in this browser, today included. */
+  dayStreak?: number;
 }) {
   capture("hl_end", {
     mode: props.mode,
     streak: props.streak,
     puzzle_number: props.puzzleNumber,
+    day_streak: props.dayStreak,
   });
 }
 
