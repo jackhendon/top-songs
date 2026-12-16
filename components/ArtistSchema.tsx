@@ -1,44 +1,28 @@
 import { toJsonLd } from "@/lib/jsonLd";
-import { possessive, type FaqEntry } from "@/lib/artistCopy";
+import { possessive } from "@/lib/artistCopy";
 
 interface ArtistSchemaProps {
   artistName: string;
   artistSlug: string;
   artistImage?: string | null;
   genres?: string[];
-  /**
-   * The same FAQ entries rendered on the page. Google requires FAQPage answers
-   * to be visible to the visitor, the previous version described questions
-   * that appeared nowhere in the markup, which makes the markup ineligible at
-   * best and a manual-action risk at worst.
-   */
-  faq: FaqEntry[];
 }
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://www.topsongs.io";
 
 
+// No FAQPage markup. Google has shown FAQ rich results only for well-known
+// government and health sites since 2023, so it earned nothing here, while
+// costing ~3 KB per artist page (once in the HTML, once in the flight data).
+// The FAQ itself stays on the page as visible text, which is what Bing and AI
+// crawlers read.
 export default function ArtistSchema({
   artistName,
   artistSlug,
   artistImage,
   genres,
-  faq,
 }: ArtistSchemaProps) {
   const pageUrl = `${baseUrl}/artist/${artistSlug}`;
-
-  const faqSchema = {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: faq.map((entry) => ({
-      "@type": "Question",
-      name: entry.question,
-      acceptedAnswer: {
-        "@type": "Answer",
-        text: entry.answer,
-      },
-    })),
-  };
 
   const musicGroupSchema: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -64,10 +48,6 @@ export default function ArtistSchema({
 
   return (
     <>
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: toJsonLd(faqSchema) }}
-      />
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: toJsonLd(musicGroupSchema) }}
