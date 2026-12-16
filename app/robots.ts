@@ -20,21 +20,9 @@ const NO_VALUE_BOTS = [
   "Bytespider",
 ];
 
-// AI training crawlers. They may help the site show up in model answers, so
-// they keep the home page, the games and the FAQ, but not the ~3,000 artist
-// pages and the directory, which are where the ISR read budget goes. AI search
-// and user-triggered fetchers (OAI-SearchBot, ChatGPT-User, PerplexityBot,
-// Claude-SearchBot, Claude-User) are deliberately not listed: they send real
-// referrals, so they fall under the default rule. Google-Extended and
-// Applebot-Extended are opt-out tokens that never fetch anything, so listing
-// them would change nothing about crawl load.
-const AI_TRAINING_BOTS = [
-  "GPTBot",
-  "ClaudeBot",
-  "CCBot",
-  "meta-externalagent",
-  "Amazonbot",
-];
+// AI crawlers, training and search alike, are deliberately not listed: being
+// in model training data and AI answers is worth the crawl cost, so they fall
+// under the default rule.
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -47,11 +35,6 @@ export default function robots(): MetadataRoute.Robots {
       {
         userAgent: NO_VALUE_BOTS,
         disallow: "/",
-      },
-      {
-        userAgent: AI_TRAINING_BOTS,
-        allow: "/",
-        disallow: [...NEVER_CRAWL, "/artist/", "/directory"],
       },
     ],
     sitemap: `${baseUrl}/sitemap.xml`,
