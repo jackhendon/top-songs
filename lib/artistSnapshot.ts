@@ -41,7 +41,10 @@ export const INDEXABLE_SLUGS = SNAPSHOT_SLUGS.filter((slug) =>
   hasStats(SNAPSHOT[slug]),
 );
 
-const KNOWN_SLUGS = new Set(SNAPSHOT_SLUGS);
+/** Every slug we hold, with or without stats: the full set of artist pages. */
+export const KNOWN_SLUGS: readonly string[] = SNAPSHOT_SLUGS;
+
+const KNOWN_SLUG_SET = new Set(SNAPSHOT_SLUGS);
 
 /**
  * Whether this slug is one we hold at all. Used to reject unknown slugs before
@@ -51,5 +54,5 @@ const KNOWN_SLUGS = new Set(SNAPSHOT_SLUGS);
  * the result is then cached until the next deploy.
  */
 export function isKnownArtistSlug(slug: string): boolean {
-  return KNOWN_SLUGS.has(slug);
+  return KNOWN_SLUG_SET.has(slug);
 }
