@@ -107,12 +107,11 @@ function build(): Map<string, Genre> {
     const slug = genreSlug(tag);
     if (!slug) continue;
     // Two tags folding to one slug would make one page silently shadow the
-    // other. Fail the build instead of publishing the wrong list.
-    if (genres.has(slug)) {
-      throw new Error(
-        `Genre slug collision: "${tag}" and "${genres.get(slug)!.tag}" both fold to "${slug}"`,
-      );
-    }
+    // other. Keep the bigger one and skip the rest rather than throwing: the
+    // weekly data refresh deploys unattended, and a new tag should not be able
+    // to fail that build.
+    const existing = genres.get(slug);
+    if (existing && existing.artists.length >= artists.length) continue;
     artists.sort((a, b) => b.totalTopTen - a.totalTopTen);
     genres.set(slug, {
       slug,
