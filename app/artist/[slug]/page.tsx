@@ -1,16 +1,14 @@
 import { notFound } from "next/navigation";
 import { Metadata } from "next";
 import Link from "next/link";
-import { slugToArtistName } from "@/lib/slugs";
 import {
-  INDEXABLE_SLUGS,
+  KNOWN_SLUGS,
   getArtistSnapshot,
   hasStats,
   isKnownArtistSlug,
 } from "@/lib/artistSnapshot";
 import { getRelatedArtists } from "@/lib/relatedArtists";
 import { genreLinksForTags } from "@/lib/genres";
-import { getArtistMetadata } from "@/lib/getArtistMetadata";
 import {
   aboutParagraph,
   buildFaq,
@@ -26,15 +24,19 @@ interface PageProps {
   params: Promise<{ slug: string }>;
 }
 
-// Everything we hold data for is generated at build time. This is free now that
-// the page reads data/artist-snapshot.json instead of calling Spotify and Kworb
-// per render, the whole catalogue builds without a single network request.
+// Every slug in the snapshot is generated at build time, including the handful
+// with no stats (they render a noindexed game-only page). Both kinds read only
+// data/artist-snapshot.json, so the whole catalogue builds without a single
+// network request.
 export function generateStaticParams() {
-  return INDEXABLE_SLUGS.map((slug) => ({ slug }));
+  return KNOWN_SLUGS.map((slug) => ({ slug }));
 }
 
-// Slugs outside the snapshot still resolve, falling back to a live lookup.
-export const dynamicParams = true;
+// Anything not generated above is a 404 without rendering. With this true,
+// every junk slug a scanner or the legacy /:slug redirect sent here was
+// rendered once and then written to the ISR cache as a permanent 404 entry,
+// one function invocation and one billed write per distinct slug.
+export const dynamicParams = false;
 
 // The page is a pure function of data/artist-snapshot.json, so regenerating it
 // reproduces byte-identical output. With a 24h window, crawlers walking the
@@ -43,6 +45,18 @@ export const dynamicParams = true;
 // Refreshing the data means re-running the snapshot and deploying, which is
 // already how it works.
 export const revalidate = false;
+
+// What the game-only page needs for an artist we hold no stats for. This used
+// to be a live Spotify search at render time; the snapshot already stores the
+// same search result, so the page can be prerendered with no network call.
+function snapshotMetadata(record: ReturnType<typeof getArtistSnapshot>) {
+  if (!record?.spotifyId) return null;
+  return {
+    artistName: record.spotifyName || record.name,
+    artistId: record.spotifyId,
+    imageUrl: record.imageUrl ?? undefined,
+  };
+}
 
 export async function generateMetadata({
   params,
@@ -77,8 +91,7 @@ export async function generateMetadata({
     };
   }
 
-  const artistName = slugToArtistName(slug);
-  const metadata = await getArtistMetadata(artistName);
+  const metadata = snapshotMetadata(record);
   if (!metadata) return { title: "Artist Not Found" };
 
   const title = `${metadata.artistName} Top Songs Quiz: Guess the 10 Most Streamed Hits`;
@@ -100,17 +113,15 @@ export async function generateMetadata({
 export default async function ArtistPage({ params }: PageProps) {
   const { slug } = await params;
 
-  // Anything outside the snapshot is not an artist we know about. Answering
-  // before touching the network keeps crawler noise off the Spotify quota and
-  // out of the permanent ISR cache.
+  // Unreachable with dynamicParams = false, kept as a guard in case that
+  // setting is ever relaxed again.
   if (!isKnownArtistSlug(slug)) notFound();
 
   const record = getArtistSnapshot(slug);
 
   // --- artists we have no streaming data for: game only, noindexed above ---
   if (!hasStats(record)) {
-    const artistName = slugToArtistName(slug);
-    const metadata = await getArtistMetadata(artistName);
+    const metadata = snapshotMetadata(record);
     if (!metadata) notFound();
 
     return (
