@@ -7,6 +7,16 @@ const VISIT_COUNTED_KEY = "top-songs-visit-counted";
 
 let initialized = false;
 
+/**
+ * Bumped whenever an event's meaning changes, and sent on every event as
+ * `event_schema`, so a dashboard can split old definitions from new ones
+ * instead of guessing from a deploy date. See docs/analytics.md.
+ *
+ * 1: game_start and hl_start fired on page load.
+ * 2: they fire on the first real move; page loads are quiz_loaded and hl_loaded.
+ */
+const EVENT_SCHEMA = 2;
+
 interface VisitorRecord {
   /** ISO date, day granularity. Not a timestamp: no need to know the minute. */
   first: string;
@@ -69,7 +79,8 @@ function daysBetween(from: string, to: string): number {
 }
 
 /**
- * Analytics runs by default and stores nothing that outlives the browser tab.
+ * Analytics runs by default. Apart from the opt-out flag, the only thing kept
+ * beyond the tab is the visit tally in recordVisit().
  * Anyone who would rather not be counted can opt out from the privacy page,
  * and that single preference is the only thing we persist.
  */
@@ -147,6 +158,9 @@ export function initPostHog() {
 
   initialized = true;
 
+  posthog.register({ event_schema: EVENT_SCHEMA });
+  watchForFirstInteraction();
+
   // Attach to every event in this session so any insight can split on it.
   const visitor = recordVisit();
   if (visitor) {
@@ -165,15 +179,87 @@ function capture(event: string, properties?: Record<string, unknown>) {
   posthog.capture(event, properties);
 }
 
+const INTERACTED_KEY = "top-songs-interacted";
+
+/**
+ * The human signal. Fires `first_interaction` once per tab, on the first
+ * trusted pointer press or key press, and from then on marks every event with
+ * `interacted: true`.
+ *
+ * Page loads prove nothing: a headless browser with a normal user agent runs
+ * every mount effect a person does. Scrapers load and leave; they almost never
+ * press a key or tap. So "human" is defined as a session containing this
+ * event, never as a session containing some event other than a pageview.
+ * Scrolling is deliberately excluded, because scrapers scroll to trigger lazy
+ * loading.
+ */
+function watchForFirstInteraction() {
+  try {
+    if (sessionStorage.getItem(INTERACTED_KEY) === "true") {
+      posthog.register({ interacted: true });
+      return;
+    }
+  } catch {
+    // Storage blocked: fall through and listen anyway.
+  }
+
+  const events = ["pointerdown", "keydown"] as const;
+  const onInput = (e: Event) => {
+    if (!e.isTrusted) return;
+    events.forEach((name) => window.removeEventListener(name, onInput, true));
+    try {
+      sessionStorage.setItem(INTERACTED_KEY, "true");
+    } catch {
+      // Worst case the event fires again in a later page load of this tab.
+    }
+    capture("first_interaction", {
+      input: e.type === "keydown" ? "key" : "pointer",
+      path: window.location.pathname,
+    });
+    posthog.register({ interacted: true });
+  };
+  events.forEach((name) =>
+    window.addEventListener(name, onInput, { capture: true, passive: true }),
+  );
+}
+
+/**
+ * A search the player made: typed and submitted ("search") or picked from the
+ * suggestions ("autocomplete"). Landing on an artist page is not a search; that
+ * is quiz_loaded.
+ */
 export function trackArtistSearch(
   artistName: string,
-  method: "search" | "seo-page" | "url-direct" | "autocomplete",
+  method: "search" | "autocomplete",
 ) {
   capture("artist_search", { artist_name: artistName, method });
 }
 
-export function trackGameStart(artistName: string, artistId: string) {
-  capture("game_start", { artist_name: artistName, artist_id: artistId });
+/**
+ * The quiz finished loading and is ready to play. Fires with no user input, so
+ * it counts page loads (bots included), not players. It is the top of the
+ * funnel, never the denominator of a completion rate.
+ */
+export function trackQuizLoaded(artistName: string, artistId: string) {
+  capture("quiz_loaded", { artist_name: artistName, artist_id: artistId });
+}
+
+/**
+ * The player made their first move in a quiz: a guess, a hint or giving up.
+ * This is what "started a game" means, and the denominator for completion.
+ */
+export function trackGameStart(props: {
+  artistName: string;
+  artistId: string;
+  firstAction: "guess" | "hint" | "give_up";
+  secondsToFirstAction: number;
+}) {
+  capture("game_start", {
+    artist_name: props.artistName,
+    artist_id: props.artistId,
+    first_action: props.firstAction,
+    seconds_to_first_action: props.secondsToFirstAction,
+  });
 }
 
 export function trackGuess(props: {
@@ -261,8 +347,25 @@ function trackShareArrival() {
  * Higher/lower events are kept separate from the artist quiz rather than reusing
  * game_start and game_won. The two modes measure different things: the quiz is
  * pass/fail on recall, this is a streak. Merging them would make both harder to
- * read, and game_start already has the problem of firing on page load.
+ * read.
+ *
+ * hl_loaded: the game is on screen. No input needed, so it counts page loads.
+ * `already_played` is true when today's daily was finished earlier and the
+ * stored result is shown instead of the game.
  */
+export function trackHigherLowerLoaded(props: {
+  mode: "daily" | "unlimited";
+  puzzleNumber?: number;
+  alreadyPlayed: boolean;
+}) {
+  capture("hl_loaded", {
+    mode: props.mode,
+    puzzle_number: props.puzzleNumber,
+    already_played: props.alreadyPlayed,
+  });
+}
+
+/** hl_start: the first higher or lower call of a run. A real player. */
 export function trackHigherLowerStart(props: {
   mode: "daily" | "unlimited";
   puzzleNumber?: number;

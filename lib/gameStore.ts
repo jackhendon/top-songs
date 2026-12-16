@@ -1,7 +1,14 @@
 import { create } from "zustand";
 import { Song } from "./types";
 import { matchesSong } from "./songMatcher";
-import { trackGameStart, trackGuess, trackGameWon, trackGameAbandoned, trackHintReveal } from "./analytics";
+import {
+  trackGameStart,
+  trackGuess,
+  trackGameWon,
+  trackGameAbandoned,
+  trackHintReveal,
+  trackQuizLoaded,
+} from "./analytics";
 import { useHistoryStore } from "./historyStore";
 
 export interface GameState {
@@ -24,6 +31,8 @@ export interface GameState {
   // Game status
   totalGuesses: number;
   gameStartedAt: number | null;
+  /** True once the player has made a move, which is when game_start fires. */
+  hasPlayerStarted: boolean;
   isGameWon: boolean;
   isGaveUp: boolean;
   isLoading: boolean;
@@ -53,6 +62,24 @@ export function getHintsUsed(hintLevels: Map<number, number>): number {
 
 function getElapsedSeconds(startedAt: number | null): number {
   return startedAt ? Math.round((Date.now() - startedAt) / 1000) : 0;
+}
+
+/**
+ * Fires game_start on the player's first move rather than on load, so it
+ * counts people who played, not page loads. Returns the patch to apply.
+ */
+function markPlayerStarted(
+  state: Pick<GameState, "hasPlayerStarted" | "artistName" | "artistId" | "gameStartedAt">,
+  firstAction: "guess" | "hint" | "give_up",
+): Partial<GameState> {
+  if (state.hasPlayerStarted) return {};
+  trackGameStart({
+    artistName: state.artistName,
+    artistId: state.artistId,
+    firstAction,
+    secondsToFirstAction: getElapsedSeconds(state.gameStartedAt),
+  });
+  return { hasPlayerStarted: true };
 }
 
 function saveToHistory(
@@ -89,12 +116,13 @@ export const useGameStore = create<GameState>((set, get) => ({
   guessedTitles: new Set(),
   totalGuesses: 0,
   gameStartedAt: null,
+  hasPlayerStarted: false,
   isGameWon: false,
   isGaveUp: false,
   isLoading: false,
   error: null,
 
-  // Start a new game
+  // Load a new game. Not a start: nobody has played yet.
   startGame: (artistName, artistId, artistImage, songs, topTen) => {
     set({
       artistName,
@@ -109,11 +137,12 @@ export const useGameStore = create<GameState>((set, get) => ({
       guessedTitles: new Set(),
       totalGuesses: 0,
       gameStartedAt: Date.now(),
+      hasPlayerStarted: false,
       isGameWon: false,
       isGaveUp: false,
       error: null,
     });
-    trackGameStart(artistName, artistId);
+    trackQuizLoaded(artistName, artistId);
   },
 
   // Process a guess
@@ -125,7 +154,10 @@ export const useGameStore = create<GameState>((set, get) => ({
     }
 
     // Increment total guesses counter
-    set({ totalGuesses: state.totalGuesses + 1 });
+    set({
+      totalGuesses: state.totalGuesses + 1,
+      ...markPlayerStarted(state, "guess"),
+    });
 
     // Find all songs that match the guess (handles multiple versions/remasters of the same song)
     const matchingSongs = state.allSongs.filter((song) =>
@@ -238,6 +270,8 @@ export const useGameStore = create<GameState>((set, get) => ({
 
     const hintsUsed = getHintsUsed(newHintLevels);
 
+    set(markPlayerStarted(state, "hint"));
+
     trackHintReveal({
       artistName: state.artistName,
       slotIndex: index + 1,
@@ -264,6 +298,7 @@ export const useGameStore = create<GameState>((set, get) => ({
   // Give up - reveal all slots
   giveUp: () => {
     const state = get();
+    set(markPlayerStarted(state, "give_up"));
     trackGameAbandoned({
       artistName: state.artistName,
       guessesUsed: state.totalGuesses,
@@ -295,6 +330,7 @@ export const useGameStore = create<GameState>((set, get) => ({
       guessedTitles: new Set(),
       totalGuesses: 0,
       gameStartedAt: null,
+      hasPlayerStarted: false,
       isGameWon: false,
       isGaveUp: false,
       isLoading: false,

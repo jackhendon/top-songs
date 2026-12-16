@@ -8,6 +8,7 @@ import { spotifyImage } from "@/lib/format";
 import { buildHigherLowerShare, shareResult } from "@/lib/share";
 import {
   trackHigherLowerEnd,
+  trackHigherLowerLoaded,
   trackHigherLowerStart,
   trackShare,
 } from "@/lib/analytics";
@@ -104,10 +105,11 @@ export default function HigherLowerGame({
   }, []);
 
   useEffect(() => {
-    if (ready && !restored) {
-      trackHigherLowerStart({ mode, puzzleNumber });
+    if (ready) {
+      trackHigherLowerLoaded({ mode, puzzleNumber, alreadyPlayed: !!restored });
     }
-    // Only once, on the first playable render.
+    // Only once, on the first render with storage checked. This is a load,
+    // not a start: hl_start waits for the first call, in guess().
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
@@ -134,6 +136,8 @@ export default function HigherLowerGame({
 
   const guess = (direction: "higher" | "lower") => {
     if (status !== "playing" || !unknown) return;
+
+    if (results.length === 0) trackHigherLowerStart({ mode, puzzleNumber });
 
     const actuallyHigher = unknown.streams >= known.streams;
     const correct = direction === "higher" ? actuallyHigher : !actuallyHigher;
