@@ -1,21 +1,19 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { hasOptedOut, setOptedOut } from "@/lib/analytics";
+import { useHydrated } from "@/lib/useHydrated";
 
 export default function AnalyticsPreference() {
-  const [optedOut, setOptedOutState] = useState(false);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    setOptedOutState(hasOptedOut());
-    setReady(true);
-  }, []);
+  // The saved preference is in localStorage, so it is unknown until hydration.
+  const ready = useHydrated();
+  const [choice, setChoice] = useState<boolean | null>(null);
+  const optedOut = choice ?? (ready && hasOptedOut());
 
   const toggle = () => {
     const next = !optedOut;
     setOptedOut(next);
-    setOptedOutState(next);
+    setChoice(next);
   };
 
   return (

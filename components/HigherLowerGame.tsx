@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Check, RotateCcw, Share2, X } from "lucide-react";
 import type { HLTrack } from "@/lib/higherLower";
@@ -17,6 +17,7 @@ import {
 } from "@/lib/analytics";
 import { compareToChallenge, readChallenge, type Challenge } from "@/lib/challenge";
 import ChallengeBanner from "@/components/ChallengeBanner";
+import { useHydrated } from "@/lib/useHydrated";
 
 type Status = "playing" | "revealed" | "over";
 
@@ -41,6 +42,17 @@ function formatStreams(streams: number): string {
   return `${Math.round(streams / 1_000_000)} million`;
 }
 
+/** A daily already played in this browser, or null. */
+function readStoredResult(storageKey: string): StoredResult | null {
+  try {
+    const raw = localStorage.getItem(storageKey);
+    return raw ? (JSON.parse(raw) as StoredResult) : null;
+  } catch {
+    // Storage unavailable or corrupt. Let them play; the lock is a nicety.
+    return null;
+  }
+}
+
 function resultGrid(results: boolean[]): string {
   return results.map((r) => (r ? "🟩" : "🟥")).join("");
 }
@@ -53,9 +65,9 @@ export default function HigherLowerGame({
 }: Props) {
   const [chain, setChain] = useState(initialChain);
   const [index, setIndex] = useState(0);
-  const [streak, setStreak] = useState(0);
-  const [results, setResults] = useState<boolean[]>([]);
-  const [status, setStatus] = useState<Status>("playing");
+  const [liveStreak, setStreak] = useState(0);
+  const [liveResults, setResults] = useState<boolean[]>([]);
+  const [liveStatus, setStatus] = useState<Status>("playing");
   const [lastGuessRight, setLastGuessRight] = useState(false);
   const [copied, setCopied] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -65,28 +77,16 @@ export default function HigherLowerGame({
   // worthless. localStorage only, so it is trivially bypassed; that is fine for
   // a casual game and not worth a database to prevent.
   const storageKey = dayKey ? `topsongs-daily-${dayKey}` : null;
-  const [restored, setRestored] = useState<StoredResult | null>(null);
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    if (!storageKey) {
-      setReady(true);
-      return;
-    }
-    try {
-      const raw = localStorage.getItem(storageKey);
-      if (raw) {
-        const parsed: StoredResult = JSON.parse(raw);
-        setRestored(parsed);
-        setResults(parsed.results);
-        setStreak(parsed.streak);
-        setStatus("over");
-      }
-    } catch {
-      // Storage unavailable. Let them play; the lock is a nicety.
-    }
-    setReady(true);
-  }, [storageKey]);
+  const ready = useHydrated();
+  // Read once, after hydration. Finishing today's game writes the same key,
+  // but that game was played here, so it must not count as restored.
+  const restored = useMemo(
+    () => (ready && storageKey ? readStoredResult(storageKey) : null),
+    [ready, storageKey],
+  );
+  const status: Status = restored ? "over" : liveStatus;
+  const streak = restored ? restored.streak : liveStreak;
+  const results = restored ? restored.results : liveResults;
 
   // Unlimited is handed an empty chain so its page can stay static; fetch the
   // opening run once on mount.
@@ -120,20 +120,18 @@ export default function HigherLowerGame({
 
   // A friend's score from a shared link. Daily links only count on the same
   // puzzle; unlimited streaks have no ceiling worth enforcing beyond sanity.
-  const [challenge, setChallenge] = useState<Challenge | null>(null);
+  // The query string is only read in the browser; see lib/challenge.ts.
+  const challenge = useMemo<Challenge | null>(
+    () =>
+      ready
+        ? readChallenge({
+            max: mode === "daily" ? initialChain.length - 1 : 1000,
+            puzzleNumber: mode === "daily" ? puzzleNumber : undefined,
+          })
+        : null,
+    [ready, mode, initialChain.length, puzzleNumber],
+  );
   const challengeTracked = useRef(false);
-
-  useEffect(() => {
-    // The query string is only readable in the browser; see lib/challenge.ts.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setChallenge(
-      readChallenge({
-        max: mode === "daily" ? initialChain.length - 1 : 1000,
-        puzzleNumber: mode === "daily" ? puzzleNumber : undefined,
-      }),
-    );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   useEffect(() => {
     // A restored daily is a game finished before this visit, not a response
@@ -435,7 +433,6 @@ function TrackCard({
       }
     >
       {track.imageUrl && (
-        // eslint-disable-next-line @next/next/no-img-element
         <img
           src={spotifyImage(track.imageUrl)}
           alt={track.artist}

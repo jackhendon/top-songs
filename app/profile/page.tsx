@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useHistoryStore } from "@/lib/historyStore";
+import { useHydrated } from "@/lib/useHydrated";
 import { trackProfileView, trackHistoryCleared } from "@/lib/analytics";
 import Header from "@/components/Header";
 import GameHistoryCard from "@/components/GameHistoryCard";
@@ -11,13 +12,15 @@ import Footer from "@/components/Footer";
 
 export default function ProfilePage() {
   const { history, clearHistory } = useHistoryStore();
-  const [hydrated, setHydrated] = useState(false);
+  // History lives in localStorage, so the server render shows nothing.
+  const hydrated = useHydrated();
   const [confirmingClear, setConfirmingClear] = useState(false);
 
   useEffect(() => {
-    setHydrated(true);
     trackProfileView({ gamesPlayed: history.length });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    // Once per visit to the page, with the count at that moment.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const handleClear = () => {
     if (!confirmingClear) {

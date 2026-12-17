@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo } from "react";
 import { Check, Flame } from "lucide-react";
-import { getDailyStats, type DailyStats } from "@/lib/dailyStats";
+import { getDailyStats } from "@/lib/dailyStats";
+import { useHydrated } from "@/lib/useHydrated";
 
 /**
  * One line on the homepage daily card for anyone who has played before: done
@@ -11,13 +12,8 @@ import { getDailyStats, type DailyStats } from "@/lib/dailyStats";
  * for everyone.
  */
 export default function DailyStreakBadge() {
-  const [stats, setStats] = useState<DailyStats | null>(null);
-
-  useEffect(() => {
-    // Reads localStorage, which only exists after mount.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setStats(getDailyStats());
-  }, []);
+  const hydrated = useHydrated();
+  const stats = useMemo(() => (hydrated ? getDailyStats() : null), [hydrated]);
 
   if (!stats || stats.played === 0) return null;
 

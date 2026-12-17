@@ -1,0 +1,42 @@
+import { describe, expect, it } from "vitest";
+import { formatTime, pluralize, possessive, spotifyImage } from "./format";
+
+describe("formatTime", () => {
+  it("pads seconds", () => {
+    expect(formatTime(65)).toBe("1:05");
+    expect(formatTime(0)).toBe("0:00");
+  });
+});
+
+describe("pluralize", () => {
+  it("uses the singular for one", () => {
+    expect(pluralize(1, "guess", "guesses")).toBe("guess");
+    expect(pluralize(2, "guess", "guesses")).toBe("guesses");
+    expect(pluralize(3, "hint")).toBe("hints");
+  });
+});
+
+describe("possessive", () => {
+  it("adds 's, or only ' after an s", () => {
+    expect(possessive("Drake")).toBe("Drake's");
+    expect(possessive("The Beatles")).toBe("The Beatles'");
+  });
+});
+
+describe("spotifyImage", () => {
+  const url640 = "https://i.scdn.co/image/ab6761610000e5eb4293385d324db8558179afd9";
+
+  it("swaps the size prefix", () => {
+    expect(spotifyImage(url640)).toBe(
+      "https://i.scdn.co/image/ab6761610000f1784293385d324db8558179afd9",
+    );
+    expect(spotifyImage(url640, 320)).toBe(
+      "https://i.scdn.co/image/ab676161000051744293385d324db8558179afd9",
+    );
+  });
+
+  it("leaves other URLs alone", () => {
+    expect(spotifyImage(undefined)).toBeUndefined();
+    expect(spotifyImage("https://example.com/image/abc")).toBe("https://example.com/image/abc");
+  });
+});
