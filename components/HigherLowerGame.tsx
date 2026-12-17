@@ -4,9 +4,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Check, RotateCcw, Share2, X } from "lucide-react";
 import type { HLTrack } from "@/lib/higherLower";
-import { spotifyImage } from "@/lib/format";
-import { buildHigherLowerShare, shareResult } from "@/lib/share";
-import { getDailyStats } from "@/lib/dailyStats";
+import { formatStreams, spotifyImage } from "@/lib/format";
+import { buildHigherLowerShare, resultGrid, shareResult } from "@/lib/share";
+import { DAILY_KEY_PREFIX, getDailyStats } from "@/lib/dailyStats";
 import DailyStatsPanel from "@/components/DailyStatsPanel";
 import {
   trackHigherLowerEnd,
@@ -35,13 +35,6 @@ interface StoredResult {
   results: boolean[];
 }
 
-function formatStreams(streams: number): string {
-  if (streams >= 1_000_000_000) {
-    return `${(streams / 1_000_000_000).toFixed(2)} billion`;
-  }
-  return `${Math.round(streams / 1_000_000)} million`;
-}
-
 /** A daily already played in this browser, or null. */
 function readStoredResult(storageKey: string): StoredResult | null {
   try {
@@ -51,10 +44,6 @@ function readStoredResult(storageKey: string): StoredResult | null {
     // Storage unavailable or corrupt. Let them play; the lock is a nicety.
     return null;
   }
-}
-
-function resultGrid(results: boolean[]): string {
-  return results.map((r) => (r ? "🟩" : "🟥")).join("");
 }
 
 export default function HigherLowerGame({
@@ -76,7 +65,7 @@ export default function HigherLowerGame({
   // than replayed, or the score would mean nothing and the share would be
   // worthless. localStorage only, so it is trivially bypassed; that is fine for
   // a casual game and not worth a database to prevent.
-  const storageKey = dayKey ? `topsongs-daily-${dayKey}` : null;
+  const storageKey = dayKey ? `${DAILY_KEY_PREFIX}${dayKey}` : null;
   const ready = useHydrated();
   // Read once, after hydration. Finishing today's game writes the same key,
   // but that game was played here, so it must not count as restored.

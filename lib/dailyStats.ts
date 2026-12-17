@@ -14,13 +14,20 @@
 
 export const DAILY_KEY_PREFIX = "topsongs-daily-";
 
-/** Mirrors todayKey() in lib/higherLower.ts: the daily rolls over at UTC midnight. */
-export function utcDayKey(now: Date = new Date()): string {
+/** UTC so everyone gets the same puzzle whatever their timezone. */
+export function todayKey(now: Date = new Date()): string {
   return now.toISOString().slice(0, 10);
 }
 
+/** Puzzle number, counted from launch so the share text has a referent. */
+const EPOCH = Date.UTC(2026, 7, 25); // 25 Aug 2026
+
+export function puzzleNumber(dayKey: string): number {
+  return Math.floor((Date.parse(dayKey) - EPOCH) / 86_400_000) + 1;
+}
+
 function previousDayKey(dayKey: string): string {
-  return utcDayKey(new Date(Date.parse(dayKey) - 86_400_000));
+  return todayKey(new Date(Date.parse(dayKey) - 86_400_000));
 }
 
 export interface DailyStats {
@@ -40,7 +47,7 @@ export interface DailyStats {
 }
 
 /** Collects every saved daily result as dayKey to score. */
-export function readDailyResults(): Map<string, number> {
+function readDailyResults(): Map<string, number> {
   const results = new Map<string, number>();
   if (typeof window === "undefined") return results;
   try {
@@ -62,7 +69,7 @@ export function readDailyResults(): Map<string, number> {
 
 export function computeDailyStats(
   results: Map<string, number>,
-  today: string = utcDayKey(),
+  today: string = todayKey(),
   maxScore = 15,
 ): DailyStats {
   const scoreCounts = Array.from({ length: maxScore + 1 }, () => 0);
@@ -101,7 +108,7 @@ export function computeDailyStats(
 }
 
 export function getDailyStats(maxScore = 15): DailyStats {
-  return computeDailyStats(readDailyResults(), utcDayKey(), maxScore);
+  return computeDailyStats(readDailyResults(), todayKey(), maxScore);
 }
 
 /** Milliseconds until the next daily, at 00:00 UTC. */

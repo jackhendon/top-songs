@@ -15,20 +15,8 @@ import type { ArtistAutocompleteItem } from "./artistAutocomplete";
  */
 
 /** A slug that Next can actually route to. */
-export function isUsableArtistSlug(slug: string): boolean {
+function isUsableArtistSlug(slug: string): boolean {
   return slug.length > 0 && /^[a-z0-9-]+$/.test(slug) && !slug.startsWith("-");
-}
-
-/** The slug this artist's name should have folded to. */
-export function expectedArtistSlug(name: string): string {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9-]/g, "")
-    .replace(/-+/g, "-")
-    .replace(/^-|-$/g, "");
 }
 
 /**
@@ -39,7 +27,7 @@ export const DIRECTORY_ARTISTS: ArtistAutocompleteItem[] =
   AUTOCOMPLETE_ARTISTS.filter((a) => isUsableArtistSlug(a.slug));
 
 /** Artists with no routable slug. Needs a hand-assigned slug to come back. */
-export const UNROUTABLE_ARTISTS: ArtistAutocompleteItem[] =
+const UNROUTABLE_ARTISTS: ArtistAutocompleteItem[] =
   AUTOCOMPLETE_ARTISTS.filter((a) => !isUsableArtistSlug(a.slug));
 
 /**
@@ -60,21 +48,4 @@ export function assertAllSlugsRoutable(): void {
     `${UNROUTABLE_ARTISTS.length} artist(s) in data/artists.json have no routable slug: ${names}. ` +
       `Assign a slug by hand: folding the name produced nothing usable.`,
   );
-}
-
-/**
- * Artists whose slug is routable but wrong, accents dropped, ampersands
- * collapsed to a double hyphen, trailing hyphens. These are the rename
- * candidates, each of which needs a 301 from the old URL.
- */
-export function getMisspeltSlugArtists(): Array<
-  ArtistAutocompleteItem & { expected: string }
-> {
-  // A function rather than a module-scope constant: this is a diagnostic for
-  // the eventual slug migration, and computing it eagerly cost ~1.6ms of NFD
-  // normalisation over 2,995 names on every cold start of every route that
-  // imports this module, including the sitemap and the directory.
-  return DIRECTORY_ARTISTS.filter(
-    (a) => a.slug !== expectedArtistSlug(a.name),
-  ).map((a) => ({ ...a, expected: expectedArtistSlug(a.name) }));
 }

@@ -7,7 +7,7 @@ import { compareTwoStrings } from "string-similarity";
  * - Remove text in parentheses
  * - Remove common filler words (feat., ft., with, etc.)
  */
-export function normalizeSongTitle(title: string): string {
+function normalizeSongTitle(title: string): string {
   let normalized = title.toLowerCase();
 
   // Remove version/remaster suffixes after " - "

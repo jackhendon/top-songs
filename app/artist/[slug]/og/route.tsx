@@ -1,5 +1,5 @@
 import { getArtistSnapshot, hasStats, isKnownArtistSlug } from "@/lib/artistSnapshot";
-import { formatStreams, possessive } from "@/lib/artistCopy";
+import { formatStreams, possessive } from "@/lib/format";
 import { spotifyImage } from "@/lib/format";
 import { QuizSlots, renderOgCard } from "@/lib/ogCard";
 

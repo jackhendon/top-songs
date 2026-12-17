@@ -110,7 +110,7 @@ export async function searchSpotifyArtist(
 }
 
 /** Fetches an artist directly by id, skipping the ambiguity of search. */
-export async function getSpotifyArtistById(
+async function getSpotifyArtistById(
   spotifyId: string,
   accessToken: string,
 ): Promise<{ id: string; name: string; imageUrl?: string } | null> {

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatTime, pluralize, possessive, spotifyImage } from "./format";
+import {
+  formatFollowers,
+  formatStreams,
+  formatTime,
+  pluralize,
+  possessive,
+  spotifyImage,
+} from "./format";
 
 describe("formatTime", () => {
   it("pads seconds", () => {
@@ -38,5 +45,26 @@ describe("spotifyImage", () => {
   it("leaves other URLs alone", () => {
     expect(spotifyImage(undefined)).toBeUndefined();
     expect(spotifyImage("https://example.com/image/abc")).toBe("https://example.com/image/abc");
+  });
+});
+
+describe("formatStreams", () => {
+  it("uses billions and millions", () => {
+    expect(formatStreams(4_523_000_000)).toBe("4.52 billion");
+    expect(formatStreams(12_340_000_000)).toBe("12.3 billion");
+    expect(formatStreams(830_400_000)).toBe("830 million");
+  });
+
+  it("does not show 1000 million", () => {
+    expect(formatStreams(999_700_000)).toBe("1.00 billion");
+  });
+});
+
+describe("formatFollowers", () => {
+  it("abbreviates", () => {
+    expect(formatFollowers(12_340_000)).toBe("12.3M");
+    expect(formatFollowers(2_000_000)).toBe("2M");
+    expect(formatFollowers(450_400)).toBe("450K");
+    expect(formatFollowers(999_600)).toBe("1M");
   });
 });

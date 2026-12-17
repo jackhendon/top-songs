@@ -13,10 +13,9 @@ import {
   aboutParagraph,
   buildFaq,
   deriveFacts,
-  formatStreams,
-  possessive,
   statsParagraph,
 } from "@/lib/artistCopy";
+import { formatStreams, possessive } from "@/lib/format";
 import ArtistGame from "@/components/ArtistGame";
 import { OG_SIZE } from "@/lib/ogSize";
 import ArtistSchema from "@/components/ArtistSchema";

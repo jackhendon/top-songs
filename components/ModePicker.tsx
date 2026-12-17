@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Sparkles, TrendingUp } from "lucide-react";
-import { puzzleNumber, todayKey } from "@/lib/higherLower";
+import { puzzleNumber, todayKey } from "@/lib/dailyStats";
 import DailyStreakBadge from "./DailyStreakBadge";
 
 /**

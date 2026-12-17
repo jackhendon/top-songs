@@ -2,7 +2,6 @@
 // app and by scripts/build-artist-snapshot.mjs without either having to parse
 // the other's format.
 //
-// Regenerate with scripts/fetch-kworb-artists.mjs.
 // Source: https://kworb.net/spotify/artists.html
 import artists from "@/data/artists.json";
 import type { ArtistAutocompleteItem } from "./artistAutocomplete";

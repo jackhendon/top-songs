@@ -39,7 +39,7 @@ const MIN_STREAMS = 300_000_000;
 const MIN_ARTIST_FOLLOWERS = 10_000_000;
 
 /** The scene used by the daily and by an unlimited run that asks for nothing else. */
-export const DEFAULT_SCENE = "anglo";
+const DEFAULT_SCENE = "anglo";
 
 const SCENES = scenesJson as unknown as {
   genreScenes: Record<string, string>;
@@ -53,7 +53,7 @@ const SCENES = scenesJson as unknown as {
  * version of this filed Ed Sheeran as k-pop, because his genre tag "folk-pop"
  * contains the characters "k-pop".
  */
-export function artistScene(slug: string, genres: string[]): string {
+function artistScene(slug: string, genres: string[]): string {
   const override = SCENES.artistScenes[slug];
   if (override) return override;
 
@@ -134,19 +134,7 @@ export function getPool(scene: string = DEFAULT_SCENE): HLTrack[] {
   return buildAllPools().get(scene) ?? [];
 }
 
-/**
- * Scenes deep enough to actually offer. Everything else stays tagged, because
- * the tag is what keeps those artists out of anglo, but is not playable on its
- * own until the catalogue grows into it.
- */
-export function playableScenes(): string[] {
-  return [...buildAllPools().entries()]
-    .filter(([, tracks]) => tracks.length >= MIN_PLAYABLE_SCENE_TRACKS)
-    .map(([scene]) => scene)
-    .sort();
-}
-
-export function isPlayableScene(scene: string): boolean {
+function isPlayableScene(scene: string): boolean {
   return getPool(scene).length >= MIN_PLAYABLE_SCENE_TRACKS;
 }
 
@@ -245,16 +233,4 @@ export function buildChain(
   }
 
   return chain;
-}
-
-/** UTC so everyone gets the same puzzle whatever their timezone. */
-export function todayKey(now: Date = new Date()): string {
-  return now.toISOString().slice(0, 10);
-}
-
-/** Puzzle number, counted from launch so the share text has a referent. */
-const EPOCH = Date.UTC(2026, 7, 25); // 25 Aug 2026
-
-export function puzzleNumber(dayKey: string): number {
-  return Math.floor((Date.parse(dayKey) - EPOCH) / 86_400_000) + 1;
 }
