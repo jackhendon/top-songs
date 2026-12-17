@@ -24,9 +24,9 @@ type Status = "playing" | "revealed" | "over";
 interface Props {
   mode: "daily" | "unlimited";
   chain: HLTrack[];
-  /** Daily only: the shared puzzle number, which gives the share a referent. */
+  /** Daily only: the puzzle number, shown in the share text. */
   puzzleNumber?: number;
-  /** Daily only: UTC date key, used to lock the single attempt. */
+  /** Daily only: the UTC date, used to allow one attempt a day. */
   dayKey?: string;
 }
 
@@ -41,7 +41,7 @@ function readStoredResult(storageKey: string): StoredResult | null {
     const raw = localStorage.getItem(storageKey);
     return raw ? (JSON.parse(raw) as StoredResult) : null;
   } catch {
-    // Storage unavailable or corrupt. Let them play; the lock is a nicety.
+    // Storage blocked or corrupt. Let them play.
     return null;
   }
 }
@@ -61,10 +61,9 @@ export default function HigherLowerGame({
   const [copied, setCopied] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
 
-  // Daily is one attempt. Anything already played is shown as a result rather
-  // than replayed, or the score would mean nothing and the share would be
-  // worthless. localStorage only, so it is trivially bypassed; that is fine for
-  // a casual game and not worth a database to prevent.
+  // The daily allows one attempt. If today's is already played, show the
+  // result instead of the game. It is only stored in localStorage, so it is
+  // easy to get round, which is fine for a casual game.
   const storageKey = dayKey ? `${DAILY_KEY_PREFIX}${dayKey}` : null;
   const ready = useHydrated();
   // Read once, after hydration. Finishing today's game writes the same key,
@@ -77,8 +76,8 @@ export default function HigherLowerGame({
   const streak = restored ? restored.streak : liveStreak;
   const results = restored ? restored.results : liveResults;
 
-  // Unlimited is handed an empty chain so its page can stay static; fetch the
-  // opening run once on mount.
+  // Unlimited gets an empty chain so its page can be static. Fetch the first
+  // run on mount.
   useEffect(() => {
     if (mode !== "unlimited" || chain.length > 0) return;
     let cancelled = false;
@@ -89,7 +88,7 @@ export default function HigherLowerGame({
         const data: { chain: HLTrack[] } = await res.json();
         if (!cancelled) setChain(data.chain);
       } catch {
-        // Leave the loading state up; reloading is the recovery.
+        // Leave the loading state showing. Reloading the page fixes it.
       }
     })();
     return () => {
@@ -102,14 +101,13 @@ export default function HigherLowerGame({
     if (ready) {
       trackHigherLowerLoaded({ mode, puzzleNumber, alreadyPlayed: !!restored });
     }
-    // Only once, on the first render with storage checked. This is a load,
-    // not a start: hl_start waits for the first call, in guess().
+    // Once, when the stored result has been checked. This is a load, not a
+    // start: hl_start fires on the first guess.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
   // A friend's score from a shared link. Daily links only count on the same
-  // puzzle; unlimited streaks have no ceiling worth enforcing beyond sanity.
-  // The query string is only read in the browser; see lib/challenge.ts.
+  // puzzle. The query string is only read in the browser; see lib/challenge.ts.
   const challenge = useMemo<Challenge | null>(
     () =>
       ready
@@ -123,8 +121,8 @@ export default function HigherLowerGame({
   const challengeTracked = useRef(false);
 
   useEffect(() => {
-    // A restored daily is a game finished before this visit, not a response
-    // to the challenge, so it is shown but not counted.
+    // A daily finished before this visit is not a response to the challenge,
+    // so it is shown but not tracked.
     if (status !== "over" || restored || !challenge || challengeTracked.current) return;
     challengeTracked.current = true;
     trackChallengeResult({
@@ -144,7 +142,7 @@ export default function HigherLowerGame({
   const finish = useCallback(
     (finalStreak: number, finalResults: boolean[]) => {
       setStatus("over");
-      // Saved before tracking so today counts towards the day streak sent.
+      // Save first, so today counts in the day streak we send.
       if (storageKey) {
         try {
           localStorage.setItem(
@@ -152,7 +150,7 @@ export default function HigherLowerGame({
             JSON.stringify({ streak: finalStreak, results: finalResults }),
           );
         } catch {
-          // Nothing to do; the result simply is not remembered.
+          // The result is not saved. Nothing else to do.
         }
       }
       trackHigherLowerEnd({
@@ -180,7 +178,7 @@ export default function HigherLowerGame({
     setStatus("revealed");
 
     if (!correct) {
-      // Let them see the number that beat them before the game-over card.
+      // Show the answer for a moment before the game-over card.
       window.setTimeout(() => finish(streak, nextResults), 1400);
       return;
     }
@@ -189,15 +187,14 @@ export default function HigherLowerGame({
     setStreak(nextStreak);
 
     window.setTimeout(() => {
-      // Daily is a fixed-length run: surviving the whole chain is a win.
+      // The daily has a fixed length. Getting to the end is a win.
       if (mode === "daily" && index + 2 >= chain.length) {
         finish(nextStreak, nextResults);
         return;
       }
 
-      // Top up well before running out. Fetching only at the last track meant a
-      // slow request left the next card undefined, which silently stalled the
-      // run: the buttons stayed live but did nothing.
+      // Fetch more tracks well before running out. If a slow request left no
+      // next track, the buttons would do nothing.
       if (mode === "unlimited" && chain.length - (index + 1) <= 8) {
         void extendChain();
       }
@@ -214,11 +211,11 @@ export default function HigherLowerGame({
       const res = await fetch("/api/higher-lower?length=25");
       if (res.ok) {
         const data: { chain: HLTrack[] } = await res.json();
-        // Drop the new chain's opening track: the current one continues the run.
+        // Drop the new chain's first track. The current track carries on.
         setChain((c) => [...c, ...data.chain.slice(1)]);
       }
     } catch {
-      // Out of chain; the run ends where it is.
+      // No more tracks. The run ends here.
     } finally {
       setLoadingMore(false);
     }
@@ -249,7 +246,7 @@ export default function HigherLowerGame({
     window.location.reload();
   };
 
-  // Covers both the opening fetch and a run that has outpaced its top-up.
+  // Shown while the first tracks load, or if a run gets ahead of the fetch.
   if (!ready || ((!known || !unknown) && status !== "over")) {
     return (
       <div className="card p-8 text-center space-y-2">

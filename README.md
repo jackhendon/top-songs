@@ -4,29 +4,49 @@
 
 Top Songs is a set of free browser games built on Spotify streaming data. Pick any of nearly 3,000 artists and try to name their ten most-streamed songs, play higher or lower on stream counts, or take the daily challenge, where everyone gets the same chain and one attempt.
 
-It started in the pub. My friends and I kept arguing over which tracks had the most streams and checking the answers on [Kworb](https://kworb.net) on our phones. It was always a good argument, so I turned it into a proper game.
+It started in the pub. My friends and I kept arguing about which songs had the most streams and checking [Kworb](https://kworb.net) on our phones, so I turned it into a game.
 
 ## The games
 
 | Mode | How it works |
 | --- | --- |
 | **Guess the top 10** | Pick an artist and type song titles. A correct guess slots into its rank. Guesses are unlimited but counted, so fewer is better. |
-| **Higher or Lower** | Two songs, which has more Spotify plays? Keep going until you get one wrong. No recall needed. |
-| **Daily Challenge** | Fifteen songs, one attempt, the same chain for every player that day. Resets at midnight UTC and produces a shareable result. |
+| **Higher or Lower** | Two songs: which has more Spotify streams? Keep going until you get one wrong. You don't need to know the artist. |
+| **Daily Challenge** | Fifteen songs, one attempt, the same for every player that day. Resets at midnight UTC and gives you a result to share. |
 
-Every artist also has its own server-rendered page (`/artist/[slug]`), so the catalogue is browsable and indexable by search engines without giving the answers away.
+Every artist has its own page (`/artist/[slug]`), rendered on the server, so search engines can index the whole catalogue. The answers stay hidden until you play.
 
 ## How it was built
 
-I treated this as a product, not a weekend demo. Most of the interesting work came from watching how people actually played and changing the game to match.
+Most of the work came from watching how people played and changing the game to suit them.
 
-- **Designed from real player data.** Analytics showed the top-10 quiz was bimodal: about half of players scored 10/10 and around one in eight scored zero, with almost nobody in between. You either know an artist or you don't. Higher or Lower exists to give everyone a playable floor, because comparing two numbers needs no recall.
-- **Questions that are fair to answer.** A random pair of songs is often a near-tie or a pair nobody has heard of. Pairs are filtered to a ratio band (1.2x to 3x apart) and to well-known tracks by well-followed artists, which lifted the share of decidable pairs from 55% to 80%.
-- **Music scenes, not one global pool.** Over a third of players are not English-speaking, and Arctic Monkeys against Bad Bunny is a coin flip whichever side you're on. Each run stays within one scene (anglo, latin, k-pop, french, afro and nine more), mapped from Spotify genre tags in a hand-editable file.
-- **A deterministic daily.** The daily chain comes from a seeded random generator, so every player gets the identical puzzle regardless of time zone or cache, and the share result means something.
-- **Polite data collection.** Kworb has no API, so the catalogue is crawled once a week by a scheduled GitHub Action, slowly (three requests in flight, 350ms apart), and committed as a snapshot. Artist pages render from that snapshot instead of scraping on every request.
-- **Guardrails over good intentions.** A crawl that quietly fails would ship thousands of empty pages, so the workflow compares the new snapshot against the old one and refuses to deploy if usable artists drop by more than 2%. Other checks assert that answers are never visible on page load, that the scene mapping actually matches real genre tags, and that the house style holds.
-- **Privacy by default.** Game history lives in the browser's `localStorage` and never leaves the device. Analytics are cookieless.
+### Higher or Lower came from the quiz data
+
+About half of players scored 10/10 on the top 10 quiz and about one in eight scored zero, with few in between. You either know an artist or you don't. Higher or Lower gives everyone something they can play, because comparing two numbers needs no knowledge of a particular artist.
+
+### Fair questions
+
+A random pair of songs is often a near-tie, or two songs nobody has heard of. Pairs are limited to songs between 1.2 and 3 times apart, by artists with a big following. That raised the share of pairs a player can reason about from 55% to 80%.
+
+### One music scene per run
+
+Over a third of players are not English speakers, and Arctic Monkeys against Bad Bunny is a guess for most people whichever side they know. Each run stays within one scene (anglo, latin, k-pop, french, afro and nine more), based on Spotify's genre tags and a file that can be edited by hand.
+
+### The same daily for everyone
+
+The daily chain comes from a random number generator seeded with the date, so every player gets the same puzzle wherever they are, and shared scores can be compared.
+
+### Light load on Kworb
+
+Kworb has no API. A scheduled GitHub Action crawls it once a week, slowly (three requests at a time, 350ms apart), and commits the result as a snapshot. Artist pages render from that snapshot instead of scraping on every request.
+
+### Checks that catch bad data
+
+A failed crawl could put thousands of empty pages live. The weekly job compares the new snapshot with the old one and stops the deploy if usable artists drop by more than 2%. Other checks make sure answers are never visible when a page loads, that the scene mapping matches real genre tags, and that the house style holds. CI runs lint, type checks, unit tests and a build on every pull request.
+
+### Privacy
+
+Game history stays in your browser's `localStorage`. Analytics use no cookies, and you can opt out on the privacy page.
 
 ## Stack
 
@@ -34,9 +54,10 @@ I treated this as a product, not a weekend demo. Most of the interesting work ca
 - Tailwind CSS 4
 - Zustand for game and history state, persisted to `localStorage`
 - Spotify Web API for artist metadata and images; [Kworb](https://kworb.net) for stream counts, parsed with Cheerio
-- `string-similarity` for forgiving song-title matching (ignores "feat.", remaster tags, punctuation and so on)
+- `string-similarity` for matching song titles with typos (it also ignores "feat.", remaster tags and punctuation)
 - PostHog for cookieless product analytics
-- Deployed on Vercel; GitHub Actions runs the weekly data refresh, which commits the new snapshot and triggers a deploy
+- Vitest for unit tests
+- Hosted on Vercel. GitHub Actions runs CI and the weekly data refresh, which commits the new snapshot and triggers a deploy
 
 ## Project layout
 
@@ -46,8 +67,8 @@ components/   Game boards, guess input, autocomplete, cards and layout
 lib/          Game logic (song matching, higher/lower, daily seeding), stores, analytics, SEO helpers
 data/         Committed artist snapshot, scene mapping, overrides and related artists
 scripts/      Crawler, related-artist builder and the data and content checks
-.github/      Weekly refresh workflow
-docs/         Design notes and proposals
+.github/      CI, the weekly data refresh and its freshness check
+docs/         Analytics events and design notes
 ```
 
 ## Running it locally
@@ -77,7 +98,7 @@ Then start the dev server and open [http://localhost:3000](http://localhost:3000
 npm run dev
 ```
 
-The committed snapshot in `data/` means artist pages work straight away, with no crawl needed.
+Artist pages work straight away from the snapshot in `data/`, with no crawl needed.
 
 ### Useful scripts
 
@@ -85,14 +106,16 @@ The committed snapshot in `data/` means artist pages work straight away, with no
 | --- | --- |
 | `npm run dev` / `build` / `start` | Standard Next.js development, build and production server |
 | `npm run lint` | ESLint |
+| `npm run typecheck` | TypeScript, no output |
+| `npm test` | Unit tests (Vitest) |
 | `npm run snapshot` | Rebuild the artist snapshot from Spotify and Kworb. Resumes by default; add `-- --limit 25` for a smoke test or `-- --force` for a full refresh |
 | `npm run related` | Recompute related artists from the snapshot |
-| `npm run check:spoilers` | Check a running server never shows answers on page load |
+| `npm run check:spoilers` | Check that a running server never shows answers on page load |
 | `npm run check:scenes` | Check the scene mapping against the real genre tags |
-| `npm run check:style` | Check the copy for house-style violations |
+| `npm run check:style` | Check our own text for em-dashes (house style) |
 
 ## Data and credits
 
-Stream counts come from [Kworb.net](https://kworb.net), which aggregates publicly available Spotify data. They are a close approximation, refreshed weekly, not live figures. Top Songs is an independent fan project and is not affiliated with Spotify. Artist names, images and trademarks belong to their owners.
+Stream counts come from [Kworb.net](https://kworb.net), which collects public Spotify data. They are close estimates, updated weekly, not live figures. Top Songs is an independent fan project and is not affiliated with Spotify. Artist names, images and trademarks belong to their owners.
 
 Built by [Jack Hendon](https://jackhendon.com).

@@ -1,20 +1,16 @@
 import { INDEXABLE_SLUGS, getArtistSnapshot } from "./artistSnapshot";
 
 /**
- * Genre hub pages, built from the Spotify genre tags already in
- * data/artist-snapshot.json.
+ * Genre pages, built from the Spotify genre tags in data/artist-snapshot.json.
  *
- * Why these exist: the directory was the only crawl path to most artist pages,
- * and it is an alphabetical list with no reason for anyone to land on it. A
- * genre page answers a real query ("biggest corridos tumbados artists on
- * Spotify", "most streamed k-pop artists") with data nobody else lists this
- * way, and gives every artist a second, topical way in.
+ * They answer searches like "most streamed k-pop artists", and give search
+ * engines a second way to reach artist pages besides the A to Z directory.
  *
- * Only tags with enough artists get a page. A three-artist page is thin
- * content, and thin pages are what Search Console already flags as soft 404s.
+ * Only genres with enough artists get a page. Google treats very short pages
+ * as soft 404s.
  */
 
-/** A tag needs at least this many indexable artists to earn a page. */
+/** A genre needs at least this many indexed artists to get a page. */
 const MIN_GENRE_ARTISTS = 8;
 
 export interface GenreArtist {
@@ -71,7 +67,7 @@ function genreSlug(tag: string): string {
 
 function build(): Map<string, Genre> {
   const byTag = new Map<string, GenreArtist[]>();
-  // Two directory slugs can resolve to the same Spotify artist; list each once.
+  // Two slugs can point to the same Spotify artist. List each artist once.
   const seen = new Map<string, Set<string>>();
 
   for (const slug of INDEXABLE_SLUGS) {
@@ -106,10 +102,9 @@ function build(): Map<string, Genre> {
     if (artists.length < MIN_GENRE_ARTISTS) continue;
     const slug = genreSlug(tag);
     if (!slug) continue;
-    // Two tags folding to one slug would make one page silently shadow the
-    // other. Keep the bigger one and skip the rest rather than throwing: the
-    // weekly data refresh deploys unattended, and a new tag should not be able
-    // to fail that build.
+    // If two genres give the same slug, keep the bigger one. Do not throw: the
+    // weekly data refresh deploys with nobody watching, and a new genre should
+    // not break it.
     const existing = genres.get(slug);
     if (existing && existing.artists.length >= artists.length) continue;
     artists.sort((a, b) => b.totalTopTen - a.totalTopTen);
@@ -153,8 +148,8 @@ export function genreLinksForTags(
 }
 
 /**
- * Other genres that share the most artists with this one, so a reader on
- * "corridos tumbados" is offered "sierreño" rather than an arbitrary list.
+ * The genres that share the most artists with this one. For example,
+ * "corridos tumbados" links to "sierreño".
  */
 export function relatedGenres(genre: Genre, limit = 8): Genre[] {
   const members = new Set(genre.artists.map((a) => a.slug));

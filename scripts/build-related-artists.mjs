@@ -1,27 +1,22 @@
 #!/usr/bin/env node
 /**
- * Builds data/related-artists.json: slug -> 12 related slugs.
+ * Builds data/related-artists.json, mapping each slug to 12 related slugs.
  *
- * Why precompute: scoring one artist against the other ~2,900 is cheap, but
- * doing it inside the page render means ~8.7M comparisons per build across the
- * whole catalogue. Once, offline, into a lookup table instead.
+ * Done ahead of time because comparing every artist with every other one is
+ * about 8.7 million comparisons, too many for each build.
  *
- * Why it matters: every artist page previously drew its "more artists" links
- * from a hand-curated pool of 198, so all 2,995 pages pointed into the same
- * small set and the other ~2,800 were reachable only through the directory.
- * Search Console has 285 URLs sitting at "Discovered - currently not indexed",
- * which is what that looks like from Google's side.
+ * Related links are how search engines find most artist pages. Linking only to
+ * a fixed list of popular artists left about 2,800 pages reachable only from
+ * the directory.
  *
- * Signals, in order of weight:
- *   1. Shared Spotify genres (Jaccard). Only ~65% of artists have any genre
- *      tags at all, so this cannot be the only signal.
- *   2. Popularity proximity on a log scale, which keeps Taylor Swift away from
- *      artists with 300 followers even when the genre tags line up.
- *   3. Catalogue-depth proximity, a weak tiebreaker that tends to group
- *      career-artists with career-artists.
+ * Scoring, most important first:
+ *   1. Shared Spotify genres. Only about 65% of artists have any, so this
+ *      cannot be the only signal.
+ *   2. Similar follower counts, on a log scale, so Taylor Swift is not linked
+ *      to an artist with 300 followers just because the genres match.
+ *   3. Similar catalogue size, as a weak tiebreaker.
  *
- * Links are then made reciprocal where possible, so pages link back to each
- * other rather than forming one-way chains a crawler drops out of.
+ * Every artist then gets at least one link pointing to it.
  *
  * Usage: node scripts/build-related-artists.mjs
  */
@@ -39,18 +34,16 @@ const LINKS_PER_ARTIST = 12;
 
 const snapshot = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf8"));
 
-// Hand-curated genres for ~200 artists. Worth merging rather than dropping:
-// Spotify returns no genres at all for 71 of them, and they are among the
-// biggest pages on the site, Taylor Swift, The Weeknd, Coldplay, Billie
-// Eilish. Without this they would be matched on follower count alone.
+// Hand-picked genres for about 200 artists. Spotify has no genres for 71 of
+// them, including Taylor Swift, The Weeknd, Coldplay and Billie Eilish, so
+// without these they would be matched on follower count alone.
 const curatedTags = fs.existsSync(TAGS_PATH)
   ? JSON.parse(fs.readFileSync(TAGS_PATH, "utf8"))
   : {};
 
-// Only artists we would actually link to: they need a page worth visiting.
-// Must match hasStats() in lib/artistSnapshot.ts. Linking to a page we have
-// noindexed sends crawl budget at something we told Google to ignore, and an
-// unverified artist may not even be the artist the label claims.
+// Only artists with a real page. Must match hasStats() in
+// lib/artistSnapshot.ts, so we never link to a page that search engines are
+// told to ignore.
 const artists = Object.values(snapshot)
   .filter((a) => !a.error && a.exactMatch !== false && a.topTen?.length && a.slug)
   .map((a) => {
@@ -80,16 +73,15 @@ function score(a, b) {
   const genre = jaccard(a.genres, b.genres);
   const era = jaccard(a.eras, b.eras);
 
-  // Both on a log scale: one order of magnitude apart scores ~0.
+  // Both on a log scale: ten times apart scores about 0.
   const popularity = Math.max(
     0,
     1 - Math.abs(a.logFollowers - b.logFollowers),
   );
   const depth = Math.max(0, 1 - Math.abs(a.logCatalogue - b.logCatalogue));
 
-  // Genre dominates when present. When neither artist has tags, popularity
-  // and depth carry the whole score rather than falling back to something
-  // arbitrary like alphabetical adjacency.
+  // Genre counts most when there is one. When neither artist has genres,
+  // followers and catalogue size make up the whole score.
   return genre * 10 + era * 2 + popularity * 3 + depth;
 }
 
@@ -110,13 +102,11 @@ for (const a of artists) {
   related[a.slug] = ranked.slice(0, LINKS_PER_ARTIST).map((r) => r.slug);
 }
 
-// Give every artist at least one inbound link.
+// Give every artist at least one link pointing to it.
 //
-// The previous version appended back-links past index 12, but the page renders
-// only the first 12, so all 7,939 of them were discarded and the stated goal
-// was never met. Lists are now capped at exactly LINKS_PER_ARTIST, and an
-// orphan is placed by displacing its best match's weakest link, so what is
-// stored is what is rendered.
+// Lists hold exactly LINKS_PER_ARTIST, because the page shows no more than
+// that. An artist with no links pointing to it replaces the weakest link of
+// its best match.
 const inboundCount = new Map(artists.map((a) => [a.slug, 0]));
 for (const targets of Object.values(related)) {
   for (const t of targets) inboundCount.set(t, (inboundCount.get(t) ?? 0) + 1);
@@ -126,8 +116,8 @@ let placed = 0;
 for (const a of artists) {
   if ((inboundCount.get(a.slug) ?? 0) > 0) continue;
 
-  // Walk this artist's own ranked matches and displace the weakest link of the
-  // first one that can spare it without becoming an orphan itself.
+  // Go through this artist's matches, best first, and take the weakest link of
+  // the first one that can lose it without being left with no links itself.
   for (const partner of related[a.slug]) {
     const list = related[partner];
     if (!list?.length) continue;
@@ -144,8 +134,7 @@ for (const a of artists) {
 
 fs.writeFileSync(OUT_PATH, JSON.stringify(related, null, 0) + "\n");
 
-// How many artists are reachable at all? Anything unlinked depends entirely on
-// the directory, which is the situation we are trying to get out of.
+// How many artists have at least one link pointing to them?
 const inbound = new Set();
 for (const targets of Object.values(related)) {
   for (const t of targets.slice(0, LINKS_PER_ARTIST)) inbound.add(t);

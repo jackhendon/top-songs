@@ -8,8 +8,7 @@ import DirectorySearch from "./DirectorySearch";
 const PAGE_SIZE = 100;
 const TOTAL = DIRECTORY_ARTISTS.length;
 
-// The unfiltered ordering never changes, and /directory is a dynamic route, so
-// sorting 2,995 entries inside the handler repeated the same work on every
+// The full A to Z order never changes, so sort once rather than on every
 // request.
 const ALPHABETICAL = [...DIRECTORY_ARTISTS].sort((a, b) =>
   a.name.localeCompare(b.name),
@@ -30,8 +29,7 @@ export async function generateMetadata({
       ? `Artist Directory, Page ${page} | Top Songs`
       : `Artist Directory: Browse ${TOTAL.toLocaleString()} Artists | Top Songs`;
 
-  // Search results are reachable only through the client-side search box, so
-  // they should never be the canonical version of this page.
+  // Search results should never be the canonical version of this page.
   const canonical = q
     ? "/directory"
     : page > 1
@@ -57,7 +55,7 @@ export default async function DirectoryPage({ searchParams }: PageProps) {
     ? DIRECTORY_ARTISTS.filter((a) =>
         a.name.toLowerCase().includes(query),
       ).sort((a, b) => {
-        // Prefix matches float to the top, then alphabetical within each tier
+        // Names that start with the query first, then A to Z.
         const aStarts = a.name.toLowerCase().startsWith(query);
         const bStarts = b.name.toLowerCase().startsWith(query);
         if (aStarts !== bStarts) return aStarts ? -1 : 1;

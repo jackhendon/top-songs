@@ -4,10 +4,9 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 
-// A client component on purpose. Without a not-found file, Next.js inlines its
-// default 404 tree, styles and all, into the flight data of every page on the
-// site (~1.2 KB each). As a client component it is serialised as a one-line
-// module reference instead, and the markup only renders on an actual 404.
+// A client component on purpose. Without this file, Next.js adds its default
+// 404 page to the data of every page (about 1.2 KB each). As a client
+// component it is a one-line reference instead.
 export default function NotFound() {
   return (
     <div className="min-h-screen flex flex-col bg-bg-primary">

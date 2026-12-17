@@ -13,7 +13,7 @@ export interface ArtistData {
   topTen: Song[];
 }
 
-/** One track in an artist's committed top 10. */
+/** One track in an artist's stored top 10. */
 export interface SnapshotTrack {
   rank: number;
   title: string;
@@ -21,13 +21,11 @@ export interface SnapshotTrack {
 }
 
 /**
- * A single artist as held in data/artist-snapshot.json. Built offline by
- * scripts/build-artist-snapshot.mjs so artist pages can render their content
- * without a Spotify call or a Kworb scrape per request.
+ * One artist in data/artist-snapshot.json, built by
+ * scripts/build-artist-snapshot.mjs so pages need no Spotify or Kworb call.
  *
- * `error` is set when the artist could not be resolved, no Spotify match, or
- * no Kworb page. Those pages have no stats to show and are noindexed rather
- * than served as near-empty.
+ * `error` is set when there was no Spotify match or no Kworb page. Those pages
+ * have no stats and are kept out of search results.
  */
 export interface ArtistSnapshot {
   slug: string;

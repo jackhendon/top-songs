@@ -10,7 +10,7 @@ import {
 } from "@/lib/dailyStats";
 import { useHydrated } from "@/lib/useHydrated";
 
-/** Score bands for the chart. Sixteen single-score bars would be unreadable. */
+/** Score ranges for the chart. Sixteen bars would be hard to read. */
 const BANDS: { label: string; from: number; to: number }[] = [
   { label: "0-2", from: 0, to: 2 },
   { label: "3-5", from: 3, to: 5 },
@@ -21,9 +21,9 @@ const BANDS: { label: string; from: number; to: number }[] = [
 ];
 
 /**
- * Shown under a finished daily: streak, totals, how today's score compares with
- * the player's own history, and when the next one lands. Everything comes from
- * this browser's saved results, so it is read after mount, never on the server.
+ * Shown under a finished daily: the streak, totals, today's score against the
+ * player's past scores, and when the next daily starts. It all comes from
+ * results saved in this browser.
  */
 export default function DailyStatsPanel({
   todayScore,

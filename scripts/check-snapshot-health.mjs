@@ -1,16 +1,14 @@
 #!/usr/bin/env node
 /**
- * Refuses to let a bad crawl reach production.
+ * Stops a bad crawl from being deployed.
  *
- * The refresh workflow overwrites data/artist-snapshot.json and then deploys
- * whatever it produced. If Spotify were rate-limiting, Kworb were down, or the
- * page structure had changed, the crawl would still "succeed", it records
- * failures per artist rather than throwing, and we would ship 2,984 pages that
- * lost their stats, get noindexed by hasStats(), and drop out of the index we
- * just spent the effort getting back into.
+ * The weekly refresh replaces data/artist-snapshot.json and deploys it. If
+ * Spotify or Kworb fails, the crawl records the failures per artist and still
+ * finishes, so without this check thousands of pages could lose their stats
+ * and drop out of search results.
  *
- * So compare against the committed snapshot before allowing a commit. A refresh
- * should change stream counts, not lose artists.
+ * It compares the new snapshot with the committed one. A refresh should change
+ * stream counts, not lose artists.
  *
  * Usage: node scripts/check-snapshot-health.mjs <previous.json> <current.json>
  * Exits non-zero if the new snapshot looks materially worse.
@@ -18,9 +16,8 @@
 
 import fs from "node:fs";
 
-// A refresh that loses more than 2% of usable artists is a failed crawl, not a
-// real change in the catalogue. Kworb dropping 60 artists in a week would be
-// extraordinary; a partial outage doing so is routine.
+// Losing more than 2% of usable artists means the crawl failed. Kworb does not
+// drop 60 artists in a week, but a partial outage can.
 const MAX_USABLE_LOSS_RATIO = 0.02;
 
 const [, , previousPath, currentPath] = process.argv;
@@ -64,7 +61,7 @@ if (ratio > MAX_USABLE_LOSS_RATIO) {
   process.exit(1);
 }
 
-// A refresh that changes nothing at all means the crawl did not actually run.
+// If nothing changed at all, the crawl did not really run.
 const changedStreams = Object.keys(current).filter((slug) => {
   const a = previous[slug]?.topTen?.[0]?.totalStreams;
   const b = current[slug]?.topTen?.[0]?.totalStreams;

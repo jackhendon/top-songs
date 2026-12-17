@@ -2,17 +2,16 @@ import { NextRequest, NextResponse } from "next/server";
 import { buildChain } from "@/lib/higherLower";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
-// A run fetches one chain, and "play again" fetches another. Thirty a minute
-// is far beyond any player and still stops a loop from spinning on one instance.
+// A run fetches one chain, and "play again" fetches another. No player needs
+// thirty a minute, but a script stuck in a loop would hit it.
 const LIMIT_PER_MINUTE = 30;
 
 /**
- * Fresh chains for unlimited mode.
+ * New chains for unlimited mode.
  *
- * The page itself stays static and CDN-cached; only the chain is dynamic, so a
- * player costs one small function call per run rather than a full render per
- * page load. The pool lives on the server: shipping it to the browser would give away
- * every answer.
+ * The page is static and cached, and only the chain comes from here, so each
+ * run costs one small function call. The track pool stays on the server,
+ * because sending it to the browser would give away every answer.
  */
 export async function GET(request: NextRequest) {
   const { limited, retryAfter } = rateLimit(
@@ -33,7 +32,7 @@ export async function GET(request: NextRequest) {
   const requested = Number(request.nextUrl.searchParams.get("length") ?? 25);
   const length = Math.min(Math.max(Number.isFinite(requested) ? requested : 25, 5), 50);
 
-  // Not seeded by date: unlimited should differ every run.
+  // Not seeded by date, so every unlimited run is different.
   const seed = `${Date.now()}-${Math.random()}`;
   const chain = buildChain(seed, length);
 

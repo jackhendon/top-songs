@@ -8,8 +8,8 @@ import {
 } from "@/lib/challenge";
 
 /**
- * The opponent's score for someone who arrived from a shared result. Before and
- * during the game it sets the target; once the game is over it says who won.
+ * Shows the sender's score to someone who opened a shared result. During the
+ * game it is the score to beat. After the game it says who won.
  */
 export default function ChallengeBanner({
   challenge,

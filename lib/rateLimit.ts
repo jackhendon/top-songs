@@ -1,14 +1,12 @@
 import type { NextRequest } from "next/server";
 
 /**
- * Best-effort, per-instance rate limiting for the API routes.
+ * Simple rate limiting for the API routes.
  *
- * Each serverless instance keeps its own counters, so this does not give a
- * global limit: a determined client spread across instances gets through. What
- * it does do is stop one fast client hammering one warm instance, which is the
- * common case for scrapers, and keep that instance's memory bounded. A global
- * limit belongs in front of the function, in a Vercel Firewall rate-limit
- * rule, where blocked requests are never invoked or billed.
+ * Each serverless instance keeps its own counts, so this is not a global
+ * limit. It stops one fast client from overloading one instance, which is what
+ * most scrapers do. A global limit needs a Vercel Firewall rule, which also
+ * blocks requests before they are billed.
  */
 
 interface Window {
@@ -16,9 +14,8 @@ interface Window {
   resetAt: number;
 }
 
-// Above this many tracked clients, expired entries are swept. If a flood of
-// distinct IPs still leaves it over the cap, it is cleared outright: briefly
-// forgetting counts is better than growing without bound.
+// Above this many clients, expired entries are removed. If it is still over,
+// everything is cleared, so memory use stays bounded.
 const MAX_TRACKED = 5_000;
 
 const buckets = new Map<string, Map<string, Window>>();
@@ -46,8 +43,8 @@ export interface RateLimitResult {
 }
 
 /**
- * Fixed-window counter. `bucket` keeps routes (or kinds of request) from
- * sharing a budget.
+ * A fixed-window counter. Each `bucket` has its own limit, so routes do not
+ * share one.
  */
 export function rateLimit(
   bucket: string,

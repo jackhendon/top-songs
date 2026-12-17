@@ -1,6 +1,6 @@
-// Curated artist catalog ordered by all-time Spotify stream rank (kworb.net).
-// Holds correctly-spelt names and slugs for the artists we care most about;
-// the full ~3,000-artist directory lives in data/artists.json.
+// About 200 of the biggest artists, in order of all-time Spotify streams
+// (kworb.net), with correctly spelt names. The full list of about 3,000 is in
+// data/artists.json.
 import { AUTOCOMPLETE_ARTISTS } from "./artistAutocompleteData";
 
 export const ARTIST_CATALOG: Record<string, string> = {
@@ -208,11 +208,9 @@ const nameToSlug = Object.fromEntries(
   Object.entries(ARTIST_CATALOG).map(([slug, name]) => [name, slug]),
 );
 
-// The full directory keyed by URL slug. ARTIST_CATALOG covers ~200 artists;
-// this covers the remaining ~2,800 so we never have to guess a name back out
-// of its slug. Guessing loses accents and ampersands, which sends the wrong
-// query to Spotify, "ba" resolved to Bad Bunny instead of bôa, "jo" to Elton
-// John instead of Jão.
+// Every artist, keyed by slug, so we never have to guess a name from its slug.
+// Guessing loses accents and ampersands and sends the wrong name to Spotify:
+// "jo" found Elton John instead of Jão.
 const directoryNameBySlug: Record<string, string> = Object.fromEntries(
   AUTOCOMPLETE_ARTISTS.filter((a) => a.slug).map((a) => [a.slug, a.name]),
 );
@@ -226,12 +224,11 @@ export function slugToArtistName(slug: string): string {
 }
 
 /**
- * Do not add normalize("NFD") here to "fix" the dropped accents.
+ * Do not add normalize("NFD") here to keep accented letters.
  *
- * The slugs in data/artists.json were generated with exactly this
- * accent-dropping behaviour, so this function reproducing it is what makes
- * name-to-URL routing work. Adding NFD would change the output for 219 artists
- * and break every one of their links.
+ * The slugs in data/artists.json were made with this exact function, accents
+ * dropped. Changing it would change the URL of 219 artists and break their
+ * links.
  */
 export function artistNameToSlug(name: string): string {
   return (

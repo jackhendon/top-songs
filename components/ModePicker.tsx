@@ -4,12 +4,10 @@ import { puzzleNumber, todayKey } from "@/lib/dailyStats";
 import DailyStreakBadge from "./DailyStreakBadge";
 
 /**
- * The other two games, offered on the homepage.
+ * The other two games, on the homepage.
  *
- * Deliberately below the artist search rather than above it. The search is what
- * people arrive for and what ranks; a first-time visitor from Google does not
- * want a daily yet. Returning visitors reach the daily from the header link,
- * which is on every page.
+ * Below the artist search, because that is what most visitors come for.
+ * Returning players can reach the daily from the header on every page.
  */
 export default function ModePicker() {
   const today = todayKey();

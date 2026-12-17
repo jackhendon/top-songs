@@ -1,18 +1,12 @@
 #!/usr/bin/env node
 /**
- * Fails if an em-dash appears in any copy we wrote.
+ * Fails if an em-dash appears in anything we wrote.
  *
- * House style: no em-dashes in user-facing text. Use a comma, a colon or a full
- * stop instead. It is a deliberate rule, so it gets a check rather than a note
- * in a style guide nobody reads.
+ * House style: no em-dashes. Use a comma, a colon or a full stop instead.
  *
- * Scope is our own writing, not data. Real track titles and artist names
- * contain dashes we must not touch, "Run–D.M.C.", "Laxed – Siren Beat",
- * and "We Contain Multitudes" with its em-dashed suffix. So this reads source
- * files rather than rendered pages, where the two are indistinguishable.
- *
- * Comments are checked too. Prose is prose, and a comment that leaks into a
- * commit message or a doc carries the same tell.
+ * Only our own writing is checked, not data. Real track titles and artist
+ * names contain dashes, such as "Run–D.M.C.", so this reads source files, not
+ * rendered pages. Comments are checked too.
  *
  * Usage: node scripts/check-no-em-dashes.mjs
  */
@@ -26,8 +20,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SEARCH_DIRS = ["app", "components", "lib", "scripts", "docs"];
 const EXTENSIONS = new Set([".ts", ".tsx", ".mjs", ".js", ".jsx", ".md", ".css"]);
 
-// Anything generated from, or holding, third-party data. Track titles and
-// artist names are theirs, not ours.
+// Files that hold other people's data, such as track titles and artist names.
 const SKIP = new Set(["data", "node_modules", ".next", ".git"]);
 
 const EM_DASH = "\u2014";

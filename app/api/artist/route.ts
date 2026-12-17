@@ -2,10 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { getArtistData } from "@/lib/getArtistData";
 import { clientIp, rateLimit } from "@/lib/rateLimit";
 
-// Every request either comes from an artist page, which sends the Spotify id
-// from the snapshot, or from the home page's free-text search, which sends
-// only a name. Searches cost a Spotify search plus a Kworb fetch and are the
-// route's open-ended part, so they get a tighter budget of their own.
+// Artist pages send a Spotify ID from the snapshot. The home page search sends
+// only a name, which costs a Spotify search as well as a Kworb fetch, so name
+// searches get a lower limit of their own.
 const LIMIT_PER_MINUTE = 30;
 const SEARCH_LIMIT_PER_MINUTE = 10;
 
@@ -22,9 +21,8 @@ function errorResponse(message: string, status: number, headers = {}) {
 }
 
 /**
- * Trims, collapses whitespace and drops control characters, so trivially
- * different spellings of one name share one cache entry and one upstream call
- * instead of each creating a new one.
+ * Trims, collapses spaces and drops control characters, so small differences
+ * in a name share one cache entry and one upstream call.
  */
 function normaliseName(raw: string): string {
   return raw
@@ -57,8 +55,8 @@ export async function GET(request: NextRequest) {
     return errorResponse("Artist name is required", 400);
   }
 
-  // Spotify ids are 22-character base62. Validate rather than pass a
-  // caller-supplied value straight into an upstream URL path.
+  // Spotify IDs are 22 letters and digits. Check it before putting it in a
+  // URL.
   if (spotifyId && !/^[A-Za-z0-9]{22}$/.test(spotifyId)) {
     return errorResponse("Invalid artist id", 400);
   }
@@ -69,9 +67,9 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    // With an id, the name plays no part in the lookup, but it is part of the
-    // cache key. Keying on the id alone stops `?id=X&name=<anything>` from
-    // minting a fresh cache entry and a fresh Spotify call per request.
+    // With an ID the name is not used, so leave it out of the cache key.
+    // Otherwise `?id=X&name=<anything>` would make a new Spotify call each
+    // time.
     const data = spotifyId
       ? await getArtistData(spotifyId, spotifyId)
       : await getArtistData(artistName);

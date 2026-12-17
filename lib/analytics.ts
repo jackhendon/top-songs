@@ -6,10 +6,10 @@ const VISITOR_KEY = "top-songs-visitor";
 const VISIT_COUNTED_KEY = "top-songs-visit-counted";
 
 /**
- * True once analytics has been asked to start, which is before PostHog itself
- * has loaded. posthog-js is ~84 KB gzipped, so it is loaded with a dynamic
- * import after the page has hydrated rather than shipped in the bundle every
- * page waits on. Events fired in the meantime wait in `pending`.
+ * True once analytics has been asked to start, which can be before PostHog has
+ * loaded. posthog-js is about 84 KB gzipped, so it is imported after the page
+ * hydrates instead of going in the main bundle. Events fired before it loads
+ * wait in `pending`.
  */
 let initialized = false;
 let client: PostHog | null = null;
@@ -19,9 +19,8 @@ const MAX_PENDING = 50;
 let optOutWhileLoading = false;
 
 /**
- * Bumped whenever an event's meaning changes, and sent on every event as
- * `event_schema`, so a dashboard can split old definitions from new ones
- * instead of guessing from a deploy date. See docs/analytics.md.
+ * Sent on every event as `event_schema`. Bump it when an event's meaning
+ * changes, so dashboards can split old data from new. See docs/analytics.md.
  *
  * 1: game_start and hl_start fired on page load.
  * 2: they fire on the first real move; page loads are quiz_loaded and hl_loaded.
@@ -29,7 +28,7 @@ let optOutWhileLoading = false;
 const EVENT_SCHEMA = 2;
 
 interface VisitorRecord {
-  /** ISO date, day granularity. Not a timestamp: no need to know the minute. */
+  /** ISO date only. The time of day is not needed. */
   first: string;
   last: string;
   visits: number;
@@ -38,19 +37,14 @@ interface VisitorRecord {
 /**
  * Counts returning visitors without identifying anyone.
  *
- * Analytics runs cookieless with sessionStorage persistence, so PostHog treats
- * every visit as a brand new person and cannot answer "does anyone come back".
- * That is the single most important thing we do not know about this site.
+ * PostHog runs without cookies and keeps its state in sessionStorage, so every
+ * visit looks like a new person. To see whether people come back, this keeps a
+ * local count of visits and sends it with each event. There is no ID, only two
+ * dates and a counter, so we can see what share of sessions are repeat visits
+ * but cannot follow one person across visits.
  *
- * Rather than reinstate a persistent identifier (which would drag the consent
- * question back with it), keep a local tally and send it as event properties.
- * The result is aggregate: we learn that 40% of sessions are from someone who
- * has been before, without being able to follow any individual across visits.
- * There is deliberately no generated id here, only two dates and a counter.
- *
- * This does mean no true cohort retention, since day-1/day-7 curves by
- * acquisition date need a stable identity. Aggregate first; escalate only if
- * the numbers say returners are worth chasing.
+ * The cost is that there are no cohort retention curves, which need a stable
+ * ID. Add one only if the repeat-visit numbers make it worth asking for consent.
  */
 function recordVisit(): VisitorRecord | null {
   if (typeof window === "undefined") return null;
@@ -61,8 +55,8 @@ function recordVisit(): VisitorRecord | null {
     const raw = localStorage.getItem(VISITOR_KEY);
     const existing: VisitorRecord | null = raw ? JSON.parse(raw) : null;
 
-    // Count one visit per tab, not per page load, or client-side navigation
-    // would inflate it.
+    // One visit per tab, not per page load, so client-side navigation does not
+    // inflate the count.
     const alreadyCounted =
       sessionStorage.getItem(VISIT_COUNTED_KEY) === "true";
 
@@ -78,8 +72,7 @@ function recordVisit(): VisitorRecord | null {
     sessionStorage.setItem(VISIT_COUNTED_KEY, "true");
     return record;
   } catch {
-    // Private mode, blocked storage, or corrupt JSON. Returning-visitor data
-    // is a nice-to-have; never let it break analytics or the page.
+    // Private mode, blocked storage or corrupt JSON. Carry on without it.
     return null;
   }
 }
@@ -90,10 +83,9 @@ function daysBetween(from: string, to: string): number {
 }
 
 /**
- * Analytics runs by default. The only analytics data that outlives the tab is
- * the visit counter above, which holds no identifier. Anyone who would rather
- * not be counted can opt out from the privacy page: that persists the
- * preference and deletes the visit counter.
+ * Analytics is on by default. The only analytics data kept after the tab closes
+ * is the visit counter above, which holds no ID. Opting out on the privacy page
+ * saves that choice and deletes the counter.
  */
 export function hasOptedOut(): boolean {
   if (typeof window === "undefined") return false;
@@ -109,15 +101,14 @@ export function setOptedOut(optedOut: boolean) {
   try {
     if (optedOut) {
       localStorage.setItem(OPT_OUT_KEY, "true");
-      // Opting out of being counted should also forget the count.
+      // Opting out also deletes the visit count.
       localStorage.removeItem(VISITOR_KEY);
       sessionStorage.removeItem(VISIT_COUNTED_KEY);
     } else {
       localStorage.removeItem(OPT_OUT_KEY);
     }
   } catch {
-    // Storage unavailable (private mode, blocked). Fall through to the
-    // in-memory switch below so the choice still applies to this page.
+    // Storage blocked. The code below still applies the choice to this page.
   }
 
   if (!initialized) {
@@ -153,8 +144,8 @@ export function initPostHog() {
   import("posthog-js")
     .then(({ default: posthog }) => startPostHog(posthog, key))
     .catch(() => {
-      // Chunk failed to load (offline, flaky network). Analytics is optional;
-      // drop what was queued and allow a later retry.
+      // The chunk failed to load, for example offline. Drop the queue and
+      // allow a later retry.
       initialized = false;
       pending = [];
     });
@@ -168,35 +159,30 @@ function startPostHog(posthog: PostHog, key: string) {
   }
 
   posthog.init(key, {
-    // First-party path, rewritten to PostHog in next.config.ts. Requests to a
-    // third-party analytics domain are on every standard blocklist; requests
-    // to our own origin are not.
+    // Our own path, proxied to PostHog in next.config.ts. Ad blockers block
+    // PostHog's domain but not ours.
     api_host: "/ingest",
     ui_host: process.env.NEXT_PUBLIC_POSTHOG_HOST,
 
-    // The app navigates client-side, so pageviews have to follow history
-    // changes. Plain `true` only fires once, on init, which made page views
-    // indistinguishable from sessions.
+    // The app navigates client-side, so pageviews follow history changes.
+    // Plain `true` only fires once, when PostHog starts.
     capture_pageview: "history_change",
     capture_pageleave: true,
 
-    // Per-tab, cleared when the tab closes. No cookies and nothing that
-    // outlives the visit, but stable enough within a visit that page views per
-    // session and entry pages are real numbers rather than restating pageloads.
+    // Per tab and cleared when the tab closes. No cookies, but it lasts long
+    // enough to count page views per session and entry pages.
     persistence: "sessionStorage",
 
     autocapture: false,
 
-    // Replay is otherwise switchable on from the PostHog dashboard with no
-    // code change and no deploy. It would capture DOM interaction and typed
-    // input, far beyond what the privacy policy describes, so the guarantee
-    // lives here in the repo rather than in a project setting.
+    // Session replay can be turned on from the PostHog dashboard without a
+    // deploy. It would record clicks and typing, which the privacy policy does
+    // not cover, so it is switched off here in code.
     disable_session_recording: true,
 
-    // The same applies to everything else the dashboard can switch on
-    // remotely. Each would collect data the privacy policy does not describe
-    // (click and scroll positions, page performance, error details) or put
-    // PostHog UI in front of visitors, so pin them off here too.
+    // The same goes for the other features the dashboard can turn on. Each
+    // would collect data the privacy policy does not cover, or show PostHog UI
+    // to visitors.
     capture_heatmaps: false,
     capture_dead_clicks: false,
     capture_performance: false,
@@ -212,7 +198,7 @@ function startPostHog(posthog: PostHog, key: string) {
   posthog.register({ event_schema: EVENT_SCHEMA });
   watchForFirstInteraction();
 
-  // Attach to every event in this session so any insight can split on it.
+  // Sent with every event in this session.
   const visitor = recordVisit();
   if (visitor) {
     posthog.register({
@@ -241,16 +227,14 @@ function capture(event: string, properties?: Record<string, unknown>) {
 const INTERACTED_KEY = "top-songs-interacted";
 
 /**
- * The human signal. Fires `first_interaction` once per tab, on the first
- * trusted pointer press or key press, and from then on marks every event with
- * `interacted: true`.
+ * How we tell people from bots. Fires `first_interaction` once per tab, on the
+ * first real tap, click or key press, and then adds `interacted: true` to every
+ * event.
  *
- * Page loads prove nothing: a headless browser with a normal user agent runs
- * every mount effect a person does. Scrapers load and leave; they almost never
- * press a key or tap. So "human" is defined as a session containing this
- * event, never as a session containing some event other than a pageview.
- * Scrolling is deliberately excluded, because scrapers scroll to trigger lazy
- * loading.
+ * A page load proves nothing, because a headless browser runs the same code a
+ * person's browser does. Bots rarely tap or type, so a "human" session is one
+ * that contains this event. Scrolling does not count, because scrapers scroll
+ * to load lazy content.
  */
 function watchForFirstInteraction() {
   try {
@@ -259,7 +243,7 @@ function watchForFirstInteraction() {
       return;
     }
   } catch {
-    // Storage blocked: fall through and listen anyway.
+    // Storage blocked. Listen anyway.
   }
 
   const events = ["pointerdown", "keydown"] as const;
@@ -269,7 +253,7 @@ function watchForFirstInteraction() {
     try {
       sessionStorage.setItem(INTERACTED_KEY, "true");
     } catch {
-      // Worst case the event fires again in a later page load of this tab.
+      // At worst the event fires again on a later page load in this tab.
     }
     capture("first_interaction", {
       input: e.type === "keydown" ? "key" : "pointer",
@@ -283,9 +267,9 @@ function watchForFirstInteraction() {
 }
 
 /**
- * A search the player made: typed and submitted ("search") or picked from the
- * suggestions ("autocomplete"). Landing on an artist page is not a search; that
- * is quiz_loaded.
+ * The player searched for an artist, either by typing and pressing enter
+ * ("search") or by picking a suggestion ("autocomplete"). Landing on an artist
+ * page is quiz_loaded, not a search.
  */
 export function trackArtistSearch(
   artistName: string,
@@ -295,17 +279,16 @@ export function trackArtistSearch(
 }
 
 /**
- * The quiz finished loading and is ready to play. Fires with no user input, so
- * it counts page loads (bots included), not players. It is the top of the
- * funnel, never the denominator of a completion rate.
+ * The quiz has loaded. It needs no input, so it counts page loads, bots
+ * included. Do not use it as the base for a completion rate.
  */
 export function trackQuizLoaded(artistName: string, artistId: string) {
   capture("quiz_loaded", { artist_name: artistName, artist_id: artistId });
 }
 
 /**
- * The player made their first move in a quiz: a guess, a hint or giving up.
- * This is what "started a game" means, and the denominator for completion.
+ * The player's first move in a quiz: a guess, a hint or giving up. This is what
+ * "started a game" means, and the base for completion rates.
  */
 export function trackGameStart(props: {
   artistName: string;
@@ -331,11 +314,9 @@ export function trackGuess(props: {
 }) {
   capture("guess", {
     artist_name: props.artistName,
-    // The raw text is deliberately not sent. This event only fires with a
-    // guessText when the guess matched no song, so the only values it could
-    // carry are arbitrary keyboard input, never a track title. That is
-    // unbounded user-typed content going to a third-party processor for no
-    // analytical gain: the length distribution answers the same questions.
+    // The guess text is not sent. guessText is only set when the guess matched
+    // no song, so it would be whatever the player typed. Its length tells us
+    // as much without sending free text to a third party.
     guess_length: props.guessText.length,
     correct: props.correct,
     is_overflow: props.isOverflow,
@@ -375,8 +356,7 @@ export function trackGameAbandoned(props: {
 export function trackShare(
   artistName: string,
   platform: "clipboard" | "twitter" | "native",
-  // Optional so older call sites keep working. Which game and how well it went
-  // are what say whether sharing is a winners-only behaviour.
+  // Which game, and the score, so we can see whether only winners share.
   detail?: { mode: "quiz" | "daily" | "higher-lower"; score: number },
 ) {
   capture("share", {
@@ -388,34 +368,30 @@ export function trackShare(
 }
 
 /**
- * A visit that began from a shared result. Shares were 0.3% of finished games
- * with no way to tell whether any of them brought anyone back; this is the
- * other half of that loop. Fired once, on the page the link landed on.
+ * A visit that started from a shared result link. Fires once, on the landing
+ * page, so we can see whether shares bring anyone in.
  */
 function trackShareArrival() {
   try {
     const params = new URLSearchParams(window.location.search);
     if (params.get(SHARE_REF_PARAM) !== SHARE_REF_VALUE) return;
-    // challenge_score: the sender's score carried by the link (absent on
-    // links shared before challenge links existed). Unvalidated here; the
-    // game ignores out-of-range values.
+    // challenge_score is the sender's score from the link. Older links do not
+    // have one. It is not checked here; the game ignores bad values.
     const score = params.get(SHARE_SCORE_PARAM);
     capture("share_arrival", {
       landing_path: window.location.pathname,
       challenge_score: score !== null && /^\d{1,4}$/.test(score) ? Number(score) : undefined,
     });
   } catch {
-    // Never let a malformed URL break analytics.
+    // A malformed URL must not break analytics.
   }
 }
 
 /**
- * Higher/lower events are kept separate from the artist quiz rather than reusing
- * game_start and game_won. The two modes measure different things: the quiz is
- * pass/fail on recall, this is a streak. Merging them would make both harder to
- * read.
+ * Higher or Lower has its own events instead of reusing game_start and
+ * game_won, because the quiz scores out of 10 and this scores a streak.
  *
- * hl_loaded: the game is on screen. No input needed, so it counts page loads.
+ * hl_loaded: the game is on screen. It needs no input, so it counts page loads.
  * `already_played` is true when today's daily was finished earlier and the
  * stored result is shown instead of the game.
  */
@@ -484,11 +460,9 @@ export function trackHintReveal(props: {
 }
 
 /**
- * A click from the end-of-game screen through to another artist.
- *
- * This is the whole point of that block: 83% of players who finish one round
- * leave, but anyone who reaches a second artist almost always keeps going.
- * Without this event there is no way to tell whether the block moved that.
+ * A click from the end-of-game screen through to another artist. Most players
+ * leave after one round, but those who reach a second artist usually keep
+ * playing, so this measures whether the suggestions work.
  */
 export function trackNextArtist(props: {
   fromArtist: string;
@@ -503,18 +477,18 @@ export function trackNextArtist(props: {
 }
 
 /**
- * A player leaving the artist quiz for higher/lower after a low score. Offered
- * only below 6/10, so this measures whether the lower-floor game actually
- * rescues the people the recall format loses.
+ * A player going from the quiz to Higher or Lower after a low score. The link
+ * only shows below 6/10, so this measures whether the easier game keeps those
+ * players.
  */
 export function trackModeSwitch(props: { from: string; score: number }) {
   capture("mode_switch", { from_artist: props.from, score: props.score });
 }
 
 /**
- * Someone who arrived from a challenge link finished their game. Together with
- * share_arrival this says whether challenges turn into play, and whether
- * winners or losers send one back (follow with share in the same session).
+ * Someone who arrived from a challenge link finished their game. With
+ * share_arrival, this shows whether challenges lead to games. A share event in
+ * the same session shows who sends one back.
  */
 export function trackChallengeResult(props: {
   mode: "quiz" | "daily" | "higher-lower";

@@ -1,17 +1,14 @@
 #!/usr/bin/env node
 /**
- * Asserts the game's answers are never visible on page load.
+ * Checks that the quiz answers are never visible when an artist page loads.
  *
- * Rule: track titles may be in the HTML source, they have to be, that is what
- * makes the page rankable, but must not be readable without the visitor
- * opening something. This checks the actual rendered HTML of a running server
- * rather than trusting the components, because the leak that prompted this was
- * exactly the kind a code read misses: the stats prose and the FAQ answers both
- * named tracks in plain sight while the <details> block sat correctly collapsed
- * right next to them.
+ * Track titles can be in the HTML, which helps search ranking, but a visitor
+ * must have to open something to read them. This checks the HTML from a
+ * running server, because reading the components can miss a leak: the stats
+ * text and FAQ answers once named tracks while the <details> block was closed.
  *
- * Method: strip every <details> element (and script/style/head) from the page,
- * then look for track titles in what is left. Anything found is visible on load.
+ * It removes every <details> element (and script, style and head), then looks
+ * for track titles in what is left. Any title it finds is visible on load.
  *
  * Usage: node scripts/check-no-spoilers.mjs [baseUrl] [--sample N]
  */
@@ -60,7 +57,7 @@ const candidates = Object.values(snapshot).filter(
   (r) => !r.error && r.exactMatch !== false && r.topTen?.length,
 );
 
-// Spread the sample across the whole catalogue rather than just the head.
+// Spread the sample across the whole catalogue, not only the top artists.
 const step = Math.max(1, Math.floor(candidates.length / SAMPLE));
 const sample = candidates.filter((_, i) => i % step === 0).slice(0, SAMPLE);
 
@@ -90,17 +87,15 @@ for (const record of sample) {
   checked++;
   const source = decode(html);
 
-  // The artist's own name has to appear on the page, and sometimes a track
-  // title is a substring of it: "The Greatest Showman Ensemble" contains the
-  // track "The Greatest Show". Removing the name first means a title found
-  // afterwards is genuinely exposed rather than incidental.
+  // Remove the artist's name first. A title can be part of the name: "The
+  // Greatest Showman Ensemble" contains the track "The Greatest Show".
   const names = [record.name, record.spotifyName].filter(Boolean);
   let visible = visibleText(html);
   for (const name of names) visible = visible.split(name).join(" ");
 
   const exposed = record.topTen.filter((t) => {
-    // Ignore very short titles, a one-word title like "Whatever" can appear in
-    // ordinary prose by coincidence, and flagging that is noise, not a leak.
+    // Ignore very short titles. A word like "Whatever" can appear in normal
+    // text by chance.
     if (t.title.length < 8) return false;
     return visible.includes(t.title);
   });
@@ -126,10 +121,8 @@ console.log(
   `\n${checked} pages checked, ${leaks} leaking answers on load, ${unreachable} unreachable`,
 );
 
-// A check that inspected nothing must not report success. Pointing this at the
-// wrong port, or at a build where every page 500s, previously printed PASS and
-// exited 0, which is the expensive failure mode for the guard protecting the
-// game's answer key.
+// Fail if nothing was checked, for example because of a wrong port or a build
+// where every page errors.
 if (checked === 0) {
   console.error(
     "\nFAIL: no pages were checked. Is the server running at the given URL?",

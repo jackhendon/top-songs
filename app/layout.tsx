@@ -23,9 +23,9 @@ export const metadata: Metadata = {
   description:
     "Three free music games built on Spotify streaming data: guess an artist's top 10, play higher or lower on stream counts, or take the daily challenge.",
   alternates: { canonical: "/" },
-  // Pages that set their own openGraph replace this object, so each of those
-  // repeats siteName. The image comes from app/opengraph-image.tsx and is
-  // inherited by every page that does not have its own.
+  // Pages that set their own openGraph replace this object, so they repeat
+  // siteName. The image comes from app/opengraph-image.tsx and is used by any
+  // page without its own.
   openGraph: {
     siteName: "Top Songs",
     type: "website",
@@ -44,9 +44,8 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning className={`${plusJakarta.variable} ${inter.variable}`}>
       <head>
-        {/* Artist artwork is hotlinked from Spotify's CDN and React preloads it
-            at high priority, so open the connection alongside the stylesheet
-            rather than after it. */}
+        {/* Artist photos load from Spotify's CDN early on, so connect to it
+            straight away. */}
         <link rel="preconnect" href="https://i.scdn.co" crossOrigin="" />
         <script
           dangerouslySetInnerHTML={{

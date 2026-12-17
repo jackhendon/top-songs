@@ -1,16 +1,14 @@
 name: Check artist data freshness
 
-# A watchdog for the weekly refresh. The refresh workflow alerts when it runs
-# and fails, but a scheduled run that never starts raises nothing: GitHub
-# drops scheduled runs under load (there was no run at all on 2026-09-13) and
-# disables schedules on repos with 60 days of no activity. This checks the
-# result instead of the job: if the committed snapshot is more than 9 days
-# old, something upstream has stopped, whatever the reason.
+# Checks that the weekly refresh is still happening. The refresh alerts when
+# it fails, but not when it never starts: GitHub sometimes skips scheduled runs
+# and turns schedules off after 60 days with no activity. So this checks the
+# data instead. If the snapshot is more than 9 days old, it raises an alert.
 
 on:
   schedule:
-    # Daily at 12:00 UTC. Scheduled refreshes have started up to 9 hours
-    # after their 04:00 cron, so checking at midday avoids false alarms.
+    # Daily at 12:00 UTC. Refreshes have started up to 9 hours after their
+    # 04:00 schedule, so checking at midday avoids false alarms.
     - cron: "0 12 * * *"
   workflow_dispatch:
 

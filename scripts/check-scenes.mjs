@@ -1,19 +1,16 @@
 #!/usr/bin/env node
 /**
- * Guards data/artist-scenes.json against the way an exact-match map fails: silently.
- *
- * The first version of that file spelled the French genre tags without their
- * accents ("variete francaise"), so not one of them ever matched, the french
- * scene was dead, and Jul and Ninho sat in the anglo pool where nobody would
- * think to look for them. Nothing errored. The map just did nothing.
+ * Checks data/artist-scenes.json. Genres must match exactly, so a typo fails
+ * with no error: when the French genres were spelt without accents, none of
+ * them matched and French artists ended up in the English-language pool.
  *
  * Three checks:
- *   1. every mapped genre tag really occurs in the snapshot
- *   2. every artist override really names an artist in the snapshot
- *   3. no artist in the anglo pool carries a tag that reads as non-anglophone
- *      and is unmapped, unless it is listed in _allowUnmapped with a reason
+ *   1. Every genre in the file appears in the snapshot.
+ *   2. Every artist override names an artist in the snapshot.
+ *   3. No artist in the anglo pool has an unmapped genre that looks
+ *      non-English, unless it is listed in _allowUnmapped with a reason.
  *
- * Check 3 is the one that catches new leaks when the catalogue is re-crawled.
+ * Check 3 catches new problems after each weekly crawl.
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -28,7 +25,7 @@ const snapshot = read("data/artist-snapshot.json");
 const MIN_STREAMS = 300_000_000;
 const MIN_FOLLOWERS = 10_000_000;
 
-/** Markers that a tag names a language or regional scene rather than a style. */
+/** Words that suggest a genre is a language or region rather than a style. */
 const NON_ANGLO = /franc|français|deutsch|german|schlager|italian|latin|reggaeton|corrido|cumbia|banda|sertanejo|funk carioca|mpb|pagode|forró|samba|piseiro|arrocha|k-pop|k-rap|k-ball|korean|j-pop|japan|anime|mandopop|cantopop|c-pop|indones|malay|pinoy|opm|p-pop|harana|kundiman|thai|viet|hindi|tamil|telugu|punjabi|bollywood|bhangra|desi|bangla|malayalam|kannada|turk|arabesk|arab|egypt|khaleeji|raï|afrobeat|amapiano|naija|nigeri|ghana|greek|hebrew|persian|polish|czech|dutch|nederpop|nordic|swed|norw|finn|portug|fado|romania|serb|croat|balkan|albanian|bulgar|hungar|russ|ukrain|batak|indorock/i;
 
 const allowUnmapped = new Set(Object.keys(scenes._allowUnmapped ?? {}));
@@ -57,7 +54,7 @@ for (const slug of Object.keys(scenes.artistScenes)) {
   }
 }
 
-// 3. non-anglophone tags leaking into the anglo pool
+// 3. non-English genres in the anglo pool
 const sceneOf = (slug, genres) => {
   if (scenes.artistScenes[slug]) return scenes.artistScenes[slug];
   for (const g of genres) if (scenes.genreScenes[g]) return scenes.genreScenes[g];

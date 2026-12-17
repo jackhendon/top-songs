@@ -3,19 +3,16 @@ import { ARTIST_BIOS } from "./artistBios";
 import { formatFollowers, formatStreams, possessive } from "./format";
 
 /**
- * Generates the prose on an artist page.
+ * Writes the text on each artist page.
  *
- * The risk with 2,995 generated pages is that they read as one page repeated,
- * which is what Google treats as a doorway set. Two things guard against that
- * here. First, the sentences are built from figures that genuinely differ per
- * artist, stream totals, catalogue depth, how far the biggest hit sits ahead
- * of the tenth. Second, which sentence gets used is chosen by branching on the
- * shape of that data, so an artist with one runaway hit is described
- * differently from one with ten even ones, and a 500-track catalogue
- * differently from a 40-track one. Template rotation by slug hash is only the
- * tie-breaker, not the main source of variety.
+ * With about 3,000 generated pages, the risk is that they all read the same,
+ * which Google can treat as spam. So the sentences use each artist's own
+ * figures (stream totals, catalogue size, how far the top track is ahead of the
+ * tenth), and the shape of those figures picks which sentence to use: one big
+ * hit reads differently from ten even ones. A hash of the slug only breaks
+ * ties.
  *
- * Everything here is derived from data we already hold. Nothing is invented.
+ * Everything comes from data we already hold. Nothing is made up.
  */
 
 const ORDINALS = [
@@ -24,21 +21,18 @@ const ORDINALS = [
 ];
 
 /**
- * Ten artists in the catalogue have fewer than ten tracks on Kworb, so the copy
- * cannot assume "ten" or "tenth". brendon-urie has five, and read
- * "Tenth place comes in at 11 million streams, out of 5 tracks tracked in
- * total" before this.
+ * Ten artists have fewer than ten tracks on Kworb, so the text cannot assume
+ * "ten" or "tenth". Brendon Urie has five.
  */
 function lastPlace(count: number): string {
   return ORDINALS[count - 1] ?? `number ${count}`;
 }
 
-/** Stable per-slug number so template choices are deterministic across builds. */
+/** A fixed number per slug, so each page picks the same sentences every build. */
 function hash(key: string): number {
-  // FNV-1a plus an avalanche step. The previous `h * 31 + charCode` did not mix
-  // enough for this use: appending a salt changed only the low bits, so
-  // hash(slug + salt) % n advanced in lockstep across salts and the whole
-  // catalogue drew on a handful of template combinations.
+  // FNV-1a plus a final mixing step. A simpler `h * 31 + charCode` hash only
+  // changed the low bits when a salt was added, so most pages ended up with
+  // the same few combinations of sentences.
   let h = 2166136261;
   for (let i = 0; i < key.length; i++) {
     h ^= key.charCodeAt(i);
@@ -51,9 +45,8 @@ function hash(key: string): number {
 }
 
 function pick<T>(options: T[], slug: string, salt = 0): T {
-  // Hash the salt into the key rather than adding it. With `hash + salt`, every
-  // slot advanced in lockstep, so the whole catalogue used only three distinct
-  // template combinations instead of the intended spread.
+  // Hash the salt in rather than adding it afterwards. Adding it moved every
+  // choice together, which left only three combinations across all pages.
   return options[hash(`${slug}#${salt}`) % options.length];
 }
 
@@ -77,9 +70,9 @@ export interface ArtistFacts {
   catalogueSize: number;
   followers: number | null;
   genres: string[];
-  /** How many tracks we actually hold. Ten for all but a handful of artists. */
+  /** How many tracks we hold. Ten for all but a few artists. */
   trackCount: number;
-  /** How many times the biggest hit outstreams the smallest one we hold. */
+  /** Streams of the biggest track divided by the smallest one we hold. */
   dominance: number;
   /** Share of the top-10 total held by the biggest hit. */
   leadShare: number;
@@ -123,8 +116,7 @@ export function aboutParagraph(facts: ArtistFacts): string {
   const many = trackCount === 10 ? "ten" : `${trackCount}`;
   const hand = ARTIST_BIOS[slug];
 
-  // A hand-written line exists for ~180 artists and beats anything generated,
-  // so use it and let the generated sentences carry the rest.
+  // About 180 artists have a hand-written line. Use it when there is one.
   if (hand) return hand;
 
   const genreText = listGenres(genres);
@@ -135,7 +127,7 @@ export function aboutParagraph(facts: ArtistFacts): string {
       pick(
         [
           `${name} records ${genreText}, and the Spotify numbers below show which of those tracks listeners keep coming back to.`,
-          `Filed by Spotify under ${genreText}, ${name} has built a streaming catalogue deep enough to make the top ${many} a genuine question.`,
+          `Filed by Spotify under ${genreText}, ${name} has a catalogue deep enough to make the top ${many} hard to call.`,
           `${name} works in ${genreText}. The ${many} most-streamed tracks are not always the ones you would name from memory.`,
         ],
         slug,
@@ -146,7 +138,7 @@ export function aboutParagraph(facts: ArtistFacts): string {
       pick(
         [
           `${name} has a streaming catalogue big enough that naming the ${many} most-played tracks is harder than it sounds.`,
-          `Spotify lists no genre tags for ${name}, so the streaming figures are the clearest guide to what actually landed.`,
+          `Spotify lists no genre tags for ${name}, so the streaming figures are the best guide to which songs caught on.`,
           `The ${many} biggest ${name} tracks on Spotify are decided by streaming figures alone, which is not the same as the best known.`,
         ],
         slug,
@@ -160,7 +152,7 @@ export function aboutParagraph(facts: ArtistFacts): string {
     );
   } else if (catalogueSize >= 40) {
     sentences.push(
-      `${catalogueSize} tracks are tracked in total, so the top ${many} represents a meaningful slice of everything released.`,
+      `${catalogueSize} tracks are tracked in total, so the top ${many} is a good share of everything released.`,
     );
   } else {
     sentences.push(
@@ -180,13 +172,11 @@ export function aboutParagraph(facts: ArtistFacts): string {
 // --- "on Spotify" stats prose ---
 
 /**
- * Stats prose for the visible part of the page.
+ * The stats paragraph shown on the page.
  *
- * Deliberately names no tracks. This is the game's answer key, so every title
- * belongs behind the collapsed <details> block, the numbers, ratios and shape
- * of the distribution are what make the paragraph unique per artist, and they
- * give plenty away about how hard the round will be without giving away a
- * single answer.
+ * It names no tracks, because the track titles are the quiz answers. Those stay
+ * in the collapsed <details> block. The numbers alone are enough to make each
+ * paragraph different and to hint at how hard the round is.
  */
 export function statsParagraph(facts: ArtistFacts): string {
   const {
@@ -231,15 +221,14 @@ export function statsParagraph(facts: ArtistFacts): string {
     ),
   );
 
-  // Thresholds come from the real distribution across the catalogue rather than
-  // being picked by eye: the median artist's biggest track outstreams their
-  // tenth by about 5x, so a single ">= 5" branch would have described half of
-  // all pages in identical words.
+  // Thresholds come from the real data. For the median artist the top track has
+  // about 5x the streams of the tenth, so a single ">= 5" branch would give
+  // half of all pages the same words.
   const gapPhrasings: string[] =
     dominance >= 20
       ? [
           `The gap at the top is enormous: around ${Math.round(dominance)} times between first and ${last}, and the leading track takes ${Math.min(99, Math.round(leadShare * 100))}% of the whole list by itself. Expect one obvious answer and some much harder ones.`,
-          `This is a catalogue with a single runaway track, outstreaming ${last} place by roughly ${Math.round(dominance)} to one.`,
+          `One track is far ahead, with roughly ${Math.round(dominance)} times the streams of ${last} place.`,
           `One track dominates completely, taking ${Math.min(99, Math.round(leadShare * 100))}% of the list's plays on its own.`,
         ]
       : dominance >= 10
@@ -256,7 +245,7 @@ export function statsParagraph(facts: ArtistFacts): string {
             ]
           : dominance >= 2.5
             ? [
-                `First to ${last} spans only about ${dominance.toFixed(1)}x, so the back half of the list is genuinely competitive.`,
+                `First to ${last} spans only about ${dominance.toFixed(1)}x, so the back half of the list is close.`,
                 `The leader is ahead but not runaway, on around ${dominance.toFixed(1)} times the plays of ${last}.`,
                 `A ${dominance.toFixed(1)}x spread from first to ${last} makes the ordering harder than the names.`,
               ]
@@ -268,8 +257,8 @@ export function statsParagraph(facts: ArtistFacts): string {
 
   sentences.push(pick(gapPhrasings, slug, 2));
 
-  // Nearly half of all artists have no billion-stream track, so that case gets
-  // its own phrasings keyed to actual scale rather than one flat sentence.
+  // Nearly half of all artists have no billion-stream track, so that case has
+  // its own sentences, scaled to the actual numbers.
   if (billionPlayCount === 10) {
     sentences.push(
       pick(
@@ -311,7 +300,7 @@ export function statsParagraph(facts: ArtistFacts): string {
     );
   } else if (biggest.totalStreams >= 50_000_000) {
     sentences.push(
-      `These are solid rather than stadium-scale numbers, which tends to make the ordering harder to guess.`,
+      `These are solid numbers rather than huge ones, which tends to make the order harder to guess.`,
     );
   } else {
     sentences.push(
@@ -332,9 +321,9 @@ export interface FaqEntry {
   question: string;
   answer: string;
   /**
-   * True when the answer names a track, which makes it an answer to the quiz.
-   * The page keeps these behind a collapsed <details> so they are in the markup
-   * and indexable but never visible on load.
+   * True when the answer names a track, which gives away a quiz answer. The
+   * page puts these in a collapsed <details> block, so search engines can read
+   * them but players do not see them on load.
    */
   spoiler?: boolean;
 }

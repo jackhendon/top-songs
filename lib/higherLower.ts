@@ -2,37 +2,23 @@ import scenesJson from "@/data/artist-scenes.json";
 import { getArtistSnapshot, INDEXABLE_SLUGS } from "./artistSnapshot";
 
 /**
- * Higher/lower: given a track's Spotify stream count, is the next track higher
- * or lower?
+ * Higher or Lower: does the next track have more Spotify streams than this one?
  *
- * The point of this mode is a low floor. The artist quiz asks you to recall a
- * specific artist's top ten, which measured bimodal: 49% of players score 10/10
- * and 12% score zero, with almost nobody in between. You either know the artist
- * or you get nowhere. Comparison needs no recall, so everyone can reason and
- * everyone ends with a streak rather than a zero.
+ * The artist quiz needs you to know an artist. About half of players score
+ * 10/10 and about one in eight score zero, with few in between. Comparing two
+ * numbers needs no recall, so everyone gets a score.
  *
- * Two things had to be true for the format to work, both checked against the
- * real data before this was written:
+ * Three rules keep the questions fair, each checked against the real data:
  *
- * 1. Pairs must be decidable but not obvious. Across all 29,814 tracks only 55%
- *    of random pairs land in a useful ratio band; the tail is full of near-ties
- *    between tracks nobody could rank. Filtering lifts that to 80%.
- * 2. Tracks must be recognisable, or "reasoning" degrades into a coin flip. A
- *    stream floor alone does NOT achieve this: 300M streams still admits large
- *    numbers of regionally huge tracks, and a first pass produced pairs like
- *    "Morad - Sigue" against "Tainy - Adicto", undecidable for most players.
- *    Requiring a well-followed artist as well is what fixes it.
- *
- * A stream-and-follower floor alone did not solve it. Measured against the real
- * data, 39% of pairs still crossed musical scenes, pitting a track the player
- * knows against one they have never heard of. That was equally unplayable in
- * both directions: 37% of players are not English-speaking, and for them
- * Arctic Monkeys against Bad Bunny is just as arbitrary the other way round.
- *
- * So the fix is not a smaller catalogue but no mixing. Every run stays inside
- * one scene, which lets the thresholds come down and the pool get deeper
- * without the questions getting worse. Scenes live in data/artist-scenes.json
- * so they can be corrected by hand.
+ * 1. The two tracks must be between 1.2 and 3 times apart. Only 55% of random
+ *    pairs are; the rest are near-ties or blowouts. Filtering lifts it to 80%.
+ * 2. Tracks must be ones people know. A stream floor alone still let in pairs
+ *    like "Morad - Sigue" against "Tainy - Adicto", so the artist also needs a
+ *    big following.
+ * 3. A run stays inside one music scene. Even with both floors, 39% of pairs
+ *    mixed scenes, such as Arctic Monkeys against Bad Bunny, which is a guess
+ *    for most players whichever side they know. Scenes are in
+ *    data/artist-scenes.json so they can be corrected by hand.
  */
 
 const MIN_STREAMS = 300_000_000;
@@ -47,11 +33,9 @@ const SCENES = scenesJson as unknown as {
 };
 
 /**
- * Artist overrides win, then the first genre with a mapping, then anglo.
+ * An artist override wins, then the first genre with a mapping, then anglo.
  *
- * Genres are looked up by exact key, never matched as substrings. A regex
- * version of this filed Ed Sheeran as k-pop, because his genre tag "folk-pop"
- * contains the characters "k-pop".
+ * Genres must match exactly, not as substrings: "folk-pop" contains "k-pop".
  */
 function artistScene(slug: string, genres: string[]): string {
   const override = SCENES.artistScenes[slug];
@@ -64,7 +48,7 @@ function artistScene(slug: string, genres: string[]): string {
   return DEFAULT_SCENE;
 }
 
-/** Ratio band that makes a pair a real question rather than a gimme or a toss-up. */
+/** How far apart two tracks can be. Closer is a coin flip; further is too easy. */
 const MIN_RATIO = 1.2;
 const MAX_RATIO = 3;
 
@@ -78,19 +62,14 @@ export interface HLTrack {
 }
 
 /**
- * A scene needs to be deep enough that a run is not most of it.
- *
- * Measured over 30 consecutive dailies: at 578 tracks a run uses 3% of the pool
- * and repeats 0.6 of its 16 tracks from the day before, which nobody notices. At
- * 122 it repeats 2.3 and exhausts the entire pool inside a month; at 56 it
- * repeats 5.3. The pair quality holds up at every size, so this is not about
- * whether the questions are answerable, only about whether a returning player
- * keeps seeing the same songs. 300 is where a run drops to roughly 5% of the
- * pool and overlap falls back to about one track.
+ * The smallest scene worth offering, so returning players do not keep seeing
+ * the same songs. Over 30 days of dailies, a 578-track scene repeated 0.6 of
+ * yesterday's 16 tracks, a 122-track scene repeated 2.3, and a 56-track scene
+ * repeated 5.3. At 300, a run is about 5% of the pool and repeats about one.
  */
 const MIN_PLAYABLE_SCENE_TRACKS = 300;
 
-/** Built in one pass over the snapshot, then cached for the process. */
+/** Built once from the snapshot, then cached. */
 let allPools: Map<string, HLTrack[]> | null = null;
 
 function buildAllPools(): Map<string, HLTrack[]> {
@@ -103,8 +82,7 @@ function buildAllPools(): Map<string, HLTrack[]> {
     if ((record.followers ?? 0) < MIN_ARTIST_FOLLOWERS) continue;
 
     const artistsScene = artistScene(slug, record.genres ?? []);
-    // "excluded" is for artists that should never appear, such as a duplicate
-    // entry for a band the same person already appears under.
+    // "excluded" keeps an artist out entirely, for example a duplicate entry.
     if (artistsScene === "excluded") continue;
 
     for (const track of record.topTen) {
@@ -122,14 +100,14 @@ function buildAllPools(): Map<string, HLTrack[]> {
     }
   }
 
-  // Sorted so candidate lookup for a ratio band is a slice rather than a scan.
+  // Sorted by streams so finding tracks in the ratio band is a binary search.
   for (const bucket of pools.values()) bucket.sort((a, b) => a.streams - b.streams);
 
   allPools = pools;
   return pools;
 }
 
-/** Every usable track in one scene. Empty for a scene nobody is in. */
+/** Every usable track in one scene. Empty for an unknown scene. */
 export function getPool(scene: string = DEFAULT_SCENE): HLTrack[] {
   return buildAllPools().get(scene) ?? [];
 }
@@ -139,8 +117,8 @@ function isPlayableScene(scene: string): boolean {
 }
 
 /**
- * mulberry32. Deterministic so a given seed always yields the same chain, which
- * is what lets everyone play the same daily regardless of timezone or cache.
+ * mulberry32, a seeded random number generator. The same seed gives the same
+ * chain, so everyone gets the same daily.
  */
 function rng(seed: number): () => number {
   let a = seed >>> 0;
@@ -174,19 +152,18 @@ function lowerBound(sorted: HLTrack[], streams: number): number {
 }
 
 /**
- * Builds a chain where every consecutive pair sits in the ratio band.
+ * Builds a chain where each pair of neighbours is within the ratio band.
  *
- * The same artist is never used twice in a row: two tracks by one artist is a
- * different, easier question (you are ranking within a discography you may
- * already know) and it makes the chain feel repetitive.
+ * The same artist never appears twice in a row. Comparing two songs by one
+ * artist is an easier question, and it feels repetitive.
  */
 export function buildChain(
   seed: string,
   length: number,
   scene: string = DEFAULT_SCENE,
 ): HLTrack[] {
-  // A scene below the depth floor falls back rather than serving a run that
-  // repeats yesterday's songs. Callers pass user input here.
+  // A scene that is too small, or unknown, falls back to the default.
+  // The scene can come from user input.
   const chosen = isPlayableScene(scene) ? scene : DEFAULT_SCENE;
   const all = getPool(chosen);
   if (all.length < length + 1) return [];
@@ -202,7 +179,7 @@ export function buildChain(
   used.add(key(current));
 
   while (chain.length < length + 1) {
-    // Candidates are those within the band either side of the current track.
+    // Candidates are tracks within the band, above or below the current one.
     const lowFloor = lowerBound(all, Math.ceil(current.streams / MAX_RATIO));
     const lowCeil = lowerBound(all, Math.ceil(current.streams / MIN_RATIO));
     const highFloor = lowerBound(all, Math.ceil(current.streams * MIN_RATIO));
@@ -216,8 +193,8 @@ export function buildChain(
       (t) => !used.has(key(t)) && t.artistSlug !== current.artistSlug,
     );
 
-    // No partner in band. Rather than widen the band and ship a bad question,
-    // jump to a fresh unused track and carry on.
+    // Nothing in the band. Jump to any unused track rather than widen the
+    // band and ask a bad question.
     const next =
       usable.length > 0
         ? usable[Math.floor(random() * usable.length)]

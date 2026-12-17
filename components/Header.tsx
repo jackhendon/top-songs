@@ -7,9 +7,8 @@ interface HeaderProps {
   showNewArtist?: boolean;
   logoHref?: string;
   /**
-   * Whether the wordmark is this page's <h1>. Pages that have their own
-   * heading pass false so we don't ship two h1s. Defaults to true for the
-   * home page, where the wordmark is the heading.
+   * Whether the logo is the page's <h1>. Pages with their own heading pass
+   * false so there is only one h1. True by default, for the homepage.
    */
   asHeading?: boolean;
 }
@@ -59,9 +58,9 @@ export default function Header({
           )}
 
           <div className="flex items-center gap-1">
-            {/* On every page, not just the homepage. 74% of visitors arrive on
-                an artist page from search and never see /, so this is the only
-                place most people can discover the daily. */}
+            {/* On every page. 74% of visitors land on an artist page from
+                search and never see the homepage, so this is where most people
+                find the daily. */}
             <Link prefetch={false}
               href="/daily"
               className="btn-secondary text-sm whitespace-nowrap w-9 h-9 p-0 flex items-center justify-center sm:w-auto sm:h-auto sm:px-4 sm:py-2"

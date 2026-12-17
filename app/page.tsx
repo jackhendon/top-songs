@@ -9,9 +9,8 @@ import { toJsonLd } from "@/lib/jsonLd";
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://www.topsongs.io";
 
-// Names the site as an entity, so search engines and answer engines connect
-// "Top Songs" and "topsongs.io" to this domain. A brand search currently
-// returns unrelated apps and libraries with the same name.
+// Tells search engines that "Top Songs" and "topsongs.io" mean this site.
+// Searching for the name currently finds other apps with the same name.
 const SITE_SCHEMA = [
   {
     "@context": "https://schema.org",

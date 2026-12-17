@@ -1,31 +1,29 @@
 import { formatTime, pluralize } from "./format";
 
 /**
- * Result sharing.
+ * Sharing results.
  *
- * Kept free of data imports for the same reason as format.ts: this is pulled
- * into client components, and anything that reaches the artist directory JSON
- * drags 130 KB into the browser bundle.
+ * No data imports here. This runs in client components, and importing the
+ * artist list would add 130 KB to the browser bundle.
  */
 
-// The canonical host, with the scheme. A bare "topsongs.io" is not linkified by
-// several messaging apps, and when it is, it costs a redirect to www.
+// The full URL with https and www. Some messaging apps do not turn a bare
+// "topsongs.io" into a link.
 const SITE_ORIGIN = "https://www.topsongs.io";
 
-// Marks a visit as having come from a shared result, so the loop can be
-// measured. Read once on arrival in lib/analytics.ts.
+// Marks a visit as coming from a shared result. Read in lib/analytics.ts.
 export const SHARE_REF_PARAM = "ref";
 export const SHARE_REF_VALUE = "share";
 
-// The sender's score, and for the daily its puzzle number, so the recipient
-// plays against a target. Read by lib/challenge.ts.
+// The sender's score, and for the daily the puzzle number, so the person who
+// opens the link has a score to beat. Read in lib/challenge.ts.
 export const SHARE_SCORE_PARAM = "s";
 export const SHARE_PUZZLE_PARAM = "p";
 
 export interface SharePayload {
   /** The message, without the link. */
   text: string;
-  /** Where the recipient should land: the same game the sender played. */
+  /** Where the link goes: the same game the sender played. */
   url: string;
 }
 
@@ -60,9 +58,8 @@ export function buildQuizShare(props: {
 }): SharePayload {
   const score = props.guessed.filter(Boolean).length;
 
-  // Half of all finishers get 10/10, so the grid alone is ten green squares
-  // for most people who would share. Guesses and time are what differ between
-  // two fans, so they are what gives a friend something to beat.
+  // Half of players who finish get 10/10, so the grid alone is usually all
+  // green. Guesses and time are what a friend can try to beat.
   const stats = [
     `${score}/10 in ${props.totalGuesses} ${pluralize(props.totalGuesses, "guess", "guesses")}`,
     props.hintsUsed > 0
@@ -73,7 +70,7 @@ export function buildQuizShare(props: {
     .filter(Boolean)
     .join(", ");
 
-  // Nobody sends a celebration of 2/10. A low score reads better as a dare.
+  // A low score reads better as a dare.
   const challenge =
     score <= 5 ? "Harder than it looks. Can you do better?" : "Can you beat me?";
 
@@ -105,8 +102,7 @@ export function buildHigherLowerShare(props: {
     heading,
     `Streak: ${props.streak}`,
     resultGrid(props.results),
-    // A run of days is the bragging right a daily is built on. One day is not
-    // a streak, so it is left off rather than reading "1-day streak".
+    // Leave out a streak of one day.
     props.dayStreak && props.dayStreak >= 2 ? `🔥 ${props.dayStreak}-day streak` : null,
     props.mode === "daily" ? "Same puzzle for everyone. Can you beat me?" : "Can you beat me?",
   ]
@@ -127,8 +123,8 @@ async function copyText(value: string): Promise<boolean> {
     await navigator.clipboard.writeText(value);
     return true;
   } catch {
-    // Clipboard API refused: insecure context, denied permission, or an older
-    // browser. The selection-based route still works in most of those.
+    // The clipboard API failed, for example in an older browser. The older
+    // copy command usually still works.
     try {
       const area = document.createElement("textarea");
       area.value = value;
@@ -147,9 +143,9 @@ async function copyText(value: string): Promise<boolean> {
 }
 
 /**
- * Opens the system share sheet on touch devices, copies to the clipboard
- * everywhere else. Returns how the share happened, or null if it did not: the
- * user dismissed the sheet, or copying failed.
+ * Opens the share sheet on touch devices and copies to the clipboard
+ * everywhere else. Returns how it was shared, or null if the player closed the
+ * sheet or copying failed.
  */
 export async function shareResult(
   payload: SharePayload,
@@ -158,13 +154,11 @@ export async function shareResult(
 
   if (isTouch && typeof navigator.share === "function") {
     try {
-      // url is passed on its own rather than inside the text so the receiving
-      // app can render a link preview.
+      // Pass the URL separately so the receiving app can show a link preview.
       await navigator.share({ text: payload.text, url: payload.url });
       return "native";
     } catch (error) {
-      // Dismissing the sheet is a decision, not a failure. Anything else falls
-      // through to copying.
+      // The player closed the sheet. Any other error falls back to copying.
       if (error instanceof DOMException && error.name === "AbortError") {
         return null;
       }

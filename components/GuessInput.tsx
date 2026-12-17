@@ -59,7 +59,6 @@ export default function GuessInput() {
         break;
     }
 
-    // Clear feedback after 3 seconds
     setTimeout(() => {
       setFeedback({ type: null, message: "" });
     }, 3000);

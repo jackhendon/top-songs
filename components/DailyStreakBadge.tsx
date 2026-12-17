@@ -6,10 +6,9 @@ import { getDailyStats } from "@/lib/dailyStats";
 import { useHydrated } from "@/lib/useHydrated";
 
 /**
- * One line on the homepage daily card for anyone who has played before: done
- * for today, or a streak that is still waiting to be kept. Renders nothing for
- * new visitors, and nothing on the server, so the cached page stays the same
- * for everyone.
+ * One line on the homepage daily card for returning players: played today, or
+ * a streak to keep going. Shows nothing for new visitors or on the server, so
+ * the cached page is the same for everyone.
  */
 export default function DailyStreakBadge() {
   const hydrated = useHydrated();

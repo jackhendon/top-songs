@@ -6,9 +6,8 @@ import HigherLowerGame from "@/components/HigherLowerGame";
 import GameSchema from "@/components/GameSchema";
 import { getPool } from "@/lib/higherLower";
 
-// Fully static. The chain is fetched client-side from /api/higher-lower,
-// because seeding it here would mean either an impure Date.now() in render or
-// a cached page serving every visitor the same "random" run.
+// Fully static. The game fetches its tracks from /api/higher-lower, so each
+// visitor gets a different run.
 
 export const metadata: Metadata = {
   title: "Higher or Lower: Spotify Streams | Top Songs",
@@ -28,22 +27,22 @@ const FAQ = [
   {
     question: "How are the stream counts worked out?",
     answer:
-      "They come from Kworb.net, which estimates a track's all-time total from how long it spent in Spotify's daily top 200. Spotify does not publish exact per-track play counts, so these are approximations rather than official figures. Nothing is adjusted here to make a round harder or easier: whatever Kworb reports is what you are shown.",
+      "They come from Kworb.net, which estimates each track's all-time total from how long it spent in Spotify's daily top 200. Spotify does not publish exact play counts, so these are estimates, not official figures. We show Kworb's numbers as they are.",
   },
   {
     question: "How often do the numbers change?",
     answer:
-      "The catalogue is re-crawled weekly. Streams only ever go up, so a pair that was close last week may not be close this week, and the same two tracks can swap places over time.",
+      "Every week. Stream counts only go up, so two close tracks can swap places over time.",
   },
   {
     question: "Which songs can come up?",
     answer:
-      "Tracks past 300 million streams, by artists with at least 10 million Spotify followers. A run also stays within one musical scene rather than mixing them, because a song you know against one you have never heard of is a coin flip rather than a question, and that is true whichever half you happen to recognise.",
+      "Tracks with over 300 million streams, by artists with at least 10 million Spotify followers. Each run stays within one music scene, because comparing a song you know with one you have never heard of is just a guess.",
   },
   {
     question: "What counts as a good streak?",
     answer:
-      "Pairs are chosen so the two tracks are always between 1.2 and 3 times apart, which rules out both obvious blowouts and near-ties. Guessing at random gets you about one in two, so a streak of 10 means beating chance roughly a thousand times over.",
+      "The two tracks are always between 1.2 and 3 times apart, so there are no near-ties and no easy calls. Guessing gets each one right half the time, so a random streak of 10 happens about once in a thousand runs.",
   },
 ];
 

@@ -11,11 +11,9 @@ interface ArtistSchemaProps {
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://www.topsongs.io";
 
 
-// No FAQPage markup. Google has shown FAQ rich results only for well-known
-// government and health sites since 2023, so it earned nothing here, while
-// costing ~3 KB per artist page (once in the HTML, once in the flight data).
-// The FAQ itself stays on the page as visible text, which is what Bing and AI
-// crawlers read.
+// No FAQPage markup. Since 2023 Google only shows FAQ results for government
+// and health sites, and it added about 3 KB to each artist page. The FAQ is
+// still on the page as text.
 export default function ArtistSchema({
   artistName,
   artistSlug,

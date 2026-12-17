@@ -21,7 +21,7 @@ const FAQ_SCHEMA = [
   {
     question: "Where do the streaming numbers come from?",
     answer:
-      "All streaming figures are sourced from Kworb.net, which aggregates publicly available Spotify data. Spotify does not make exact counts easily available, so these are a close approximation rather than guaranteed exact, and they are updated regularly rather than in real time.",
+      "From Kworb.net, which collects public Spotify data. Spotify does not make exact counts easy to get, so these are close estimates, not exact figures. They are updated weekly, not in real time.",
   },
   {
     question: "Is Top Songs affiliated with Spotify?",
@@ -31,7 +31,7 @@ const FAQ_SCHEMA = [
   {
     question: "Is my data stored anywhere?",
     answer:
-      "Your game history and preferences are saved in your browser's localStorage and never leave your device. Analytics are privacy-friendly and cookieless.",
+      "Your game history and preferences are saved in your browser's localStorage and never leave your device. Analytics use no cookies.",
   },
 ];
 
@@ -87,9 +87,9 @@ export default function FAQPage() {
                 .
               </strong>{" "}
               You&apos;re shown two songs and asked which has more Spotify
-              plays. Get it right and it keeps going. This one needs no recall
-              at all, so it&apos;s the one to try if an artist comes up whose
-              back catalogue you don&apos;t know.
+              plays. Get it right and it keeps going. You don&apos;t need to
+              know the artist, so try this one if the quiz throws up someone
+              you don&apos;t know.
             </p>
             <p className="mt-3">
               <strong className="text-text-primary">
@@ -101,10 +101,9 @@ export default function FAQPage() {
                 </Link>
                 .
               </strong>{" "}
-              The same idea, but fifteen songs, one attempt, and everybody
-              playing that day gets the identical chain. It resets at midnight
-              UTC. Your streak is shareable precisely because whoever you send
-              it to played exactly the same puzzle.
+              The same idea, but fifteen songs, one attempt, and everyone gets
+              the same songs that day. It resets at midnight UTC. Anyone you
+              send your streak to has played the same puzzle.
             </p>
           </section>
 
@@ -113,7 +112,7 @@ export default function FAQPage() {
               Where do the streaming numbers come from?
             </h2>
             <p>
-              All streaming figures are sourced from{" "}
+              From{" "}
               <a
                 href="https://kworb.net"
                 target="_blank"
@@ -122,8 +121,8 @@ export default function FAQPage() {
               >
                 Kworb.net
               </a>
-              , which aggregates publicly available Spotify data. You can read
-              more about how these figures are calculated in{" "}
+              , which collects public Spotify data. You can read how the
+              figures are worked out in{" "}
               <a
                 href="https://kworb.net/faq.html"
                 target="_blank"
@@ -135,10 +134,9 @@ export default function FAQPage() {
               .
             </p>
             <p className="mt-2">
-              Spotify does not make exact streaming counts easily publicly
-              available, so while these figures are a close approximation, there
-              is no guarantee of exact accuracy. Numbers are updated regularly
-              but may not reflect the very latest counts in real time.
+              Spotify does not make exact counts easy to get, so these are close
+              estimates, not exact figures. They are updated weekly, not in
+              real time.
             </p>
           </section>
 
@@ -158,8 +156,8 @@ export default function FAQPage() {
             </h2>
             <p>
               Your game history and preferences are saved in your browser&apos;s
-              localStorage and never leave your device. We use privacy-friendly,
-              cookieless analytics. See the{" "}
+              localStorage and never leave your device. Analytics use no
+              cookies. See the{" "}
               <Link prefetch={false}
                 href="/privacy"
                 className="text-mustard dark:text-mint underline underline-offset-2"
@@ -181,10 +179,9 @@ export default function FAQPage() {
               Who made this?
             </h2>
             <p>
-              Hi! I&apos;m a developer based in London. The idea for Top Songs
-              started organically. My friends and I would sit in pubs
-              arguing over which tracks had the most streams, checking our
-              answers on{" "}
+              Hi! I&apos;m a developer based in London. Top Songs started in
+              the pub. My friends and I would argue over which songs had the
+              most streams and check the answers on{" "}
               <a
                 href="https://kworb.net"
                 target="_blank"
@@ -193,12 +190,11 @@ export default function FAQPage() {
               >
                 Kworb.net
               </a>
-              . It was always a good time, so I decided to build it into a
-              proper game.
+              . It was always fun, so I turned it into a game.
             </p>
             <p className="mt-2">
-              This is a passion project, not a commercial product. I built it
-              because I genuinely enjoy playing it, and I hope you do too.
+              It&apos;s a side project, not a business. I built it because I
+              enjoy playing it, and I hope you do too.
             </p>
           </section>
 
@@ -213,13 +209,12 @@ export default function FAQPage() {
                   Support the dev
                 </h2>
                 <p>
-                  Top Songs is free and always will be. There&apos;s absolutely
-                  no obligation to pay anything. I built this for fun, not profit.
+                  Top Songs is free and always will be. You don&apos;t have to
+                  pay anything. I built it for fun, not profit.
                 </p>
                 <p className="mt-2">
                   That said, if you enjoy the game and feel like buying me a
-                  coffee or helping to keep the servers turned on, I certainly
-                  won&apos;t say no!
+                  coffee to help with the hosting costs, I won&apos;t say no!
                 </p>
                 <a
                   href="https://buymeacoffee.com/topsongs"
