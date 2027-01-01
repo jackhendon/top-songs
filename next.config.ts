@@ -111,6 +111,20 @@ const nextConfig: NextConfig = {
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         ],
       },
+      {
+        // /directory reads ?page= and ?q=, so Next renders it on every request
+        // with Cache-Control: no-store, and every crawler hit on its 30 pages
+        // was a function call plus ~47 KB of origin transfer. Its content only
+        // changes on deploy. This header is read by Vercel's CDN only, so
+        // browsers still revalidate, and Next does not overwrite it.
+        source: "/directory",
+        headers: [
+          {
+            key: "Vercel-CDN-Cache-Control",
+            value: "max-age=86400, stale-while-revalidate=604800",
+          },
+        ],
+      },
     ];
   },
 };

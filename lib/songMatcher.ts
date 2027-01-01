@@ -1,57 +1,89 @@
 import { compareTwoStrings } from "string-similarity";
 
-/**
- * Simplifies a song title for matching: lower case, no punctuation, no text in
- * brackets, no "feat." and similar, and no version or remaster suffix.
- */
-function normalizeSongTitle(title: string): string {
-  let normalized = title.toLowerCase();
+/** How alike a guess and a title must be to count as a typo of it. */
+const TYPO_THRESHOLD = 0.75;
 
-  // Remove version suffixes after " - ", for example
-  // "Here Comes The Sun - Remastered 2009".
-  normalized = normalized.replace(
-    /\s*-\s*(?:remaster(?:ed)?|live(?:\s+.+)?|acoustic|demo|instrumental|mono|stereo|radio\s+edit|single(?:\s+version)?|album\s+version|extended(?:\s+mix)?|original(?:\s+mix)?|deluxe(?:\s+edition)?|anniversary(?:\s+edition)?|platinum(?:\s+edition)?)(?:\s+\d{4})?\s*$/,
-    "",
-  );
-  // Remove a year suffix, such as "- 2009 Remaster" or "- 2023".
-  normalized = normalized.replace(/\s*-\s*\d{4}(?:\s+\w+)?\s*$/, "");
-
-  // Remove anything in round brackets.
-  normalized = normalized.replace(/\([^)]*\)/g, "");
-
-  // Remove anything in square brackets.
-  normalized = normalized.replace(/\[[^\]]*\]/g, "");
-
-  // Remove "feat.", "ft." and similar.
-  normalized = normalized.replace(/\b(feat\.?|ft\.?|featuring|with)\b.*/gi, "");
-
-  // Treat "&" as "and".
-  normalized = normalized.replace(/&/g, "and");
-
-  // Remove punctuation.
-  normalized = normalized.replace(/[^\w\s]/g, "");
-
-  // Collapse spaces.
-  normalized = normalized.replace(/\s+/g, " ").trim();
-
-  return normalized;
+/** Lower case, no accents, no punctuation. Keeps letters from any alphabet. */
+function simplify(text: string): string {
+  const simple = text
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .normalize("NFC")
+    .toLowerCase()
+    .replace(/&/g, " and ")
+    .replace(/[^\p{L}\p{M}\p{N}\s]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  // Some titles are only symbols, such as "???".
+  return simple || text.trim();
 }
 
-/** True if the guess is the same as the title, or close enough. */
-export function matchesSong(
-  guess: string,
-  songTitle: string,
-  threshold: number = 0.75,
-): boolean {
-  const normalizedGuess = normalizeSongTitle(guess);
-  const normalizedSong = normalizeSongTitle(songTitle);
+/** Removes an unbracketed "feat. X", as in "LOVE. FEAT. ZACARI." */
+function dropFeature(title: string): string {
+  return title.replace(/(\S)\s+(?:feat|ft|featuring)\b.*$/i, "$1");
+}
 
-  if (normalizedGuess === normalizedSong) {
-    return true;
+/**
+ * The song's name without the version or credit. Kworb puts those in brackets
+ * or after " - ", as in 'All The Stars (with SZA) - From "Black Panther"'.
+ */
+function songName(title: string): string {
+  // Brackets go first, since they can contain " - ". Kworb cuts long titles
+  // short, so the last bracket may not be closed.
+  const noBrackets = title.replace(/\([^)]*(?:\)|$)|\[[^\]]*(?:\]|$)/g, " ").trim();
+  return simplify(dropFeature(beforeDash(noBrackets || title)));
+}
+
+function beforeDash(title: string): string {
+  return title.split(/\s+[-\u2013\u2014]\s+/)[0];
+}
+
+/** Every form of a title a player might type. The first is the song's name. */
+function titleForms(title: string): string[] {
+  return [
+    ...new Set([
+      songName(title),
+      // Some names include their brackets: "(I Can't Get No) Satisfaction".
+      simplify(beforeDash(title)),
+      // And some include the dash.
+      simplify(title),
+    ]),
+  ];
+}
+
+/**
+ * The songs a guess refers to: every version of one song, or none.
+ *
+ * An exact name wins over a near miss, so "Crazy Story" does not pick
+ * "Crazy Story, Pt. 3". If nothing is exact, the closest title is used.
+ */
+export function findMatchingSongs<T extends { title: string }>(
+  guess: string,
+  songs: T[],
+): T[] {
+  if (!guess.trim()) return [];
+  const guessForms = titleForms(guess);
+  const typed = simplify(guess);
+
+  const exact = songs.filter((song) => {
+    const forms = titleForms(song.title);
+    return forms.includes(typed) || forms[0] === guessForms[0];
+  });
+
+  let matches = exact;
+  if (matches.length === 0) {
+    let best = 0;
+    for (const song of songs) {
+      const score = Math.max(
+        ...titleForms(song.title).map((form) => compareTwoStrings(typed, form)),
+      );
+      if (score >= TYPO_THRESHOLD && score > best) {
+        best = score;
+        matches = [song];
+      }
+    }
   }
 
-  const similarity = compareTwoStrings(normalizedGuess, normalizedSong);
-
-  return similarity >= threshold;
+  const names = new Set(matches.map((song) => songName(song.title)));
+  return songs.filter((song) => names.has(songName(song.title)));
 }
-

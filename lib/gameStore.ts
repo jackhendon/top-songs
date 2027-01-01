@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import { Song } from "./types";
-import { matchesSong } from "./songMatcher";
+import { findMatchingSongs } from "./songMatcher";
 import {
   trackGameStart,
   trackGuess,
@@ -158,10 +158,8 @@ export const useGameStore = create<GameState>((set, get) => ({
       ...markPlayerStarted(state, "guess"),
     });
 
-    // Find every song that matches, since a song can have several versions.
-    const matchingSongs = state.allSongs.filter((song) =>
-      matchesSong(guess, song.title, 0.75),
-    );
+    // Every version of the song, since the list can hold several.
+    const matchingSongs = findMatchingSongs(guess, state.allSongs);
 
     if (matchingSongs.length === 0) {
       trackGuess({
@@ -188,14 +186,17 @@ export const useGameStore = create<GameState>((set, get) => ({
       song.rank < best.rank ? song : best,
     );
 
-    const topTenIndex = state.topTen.findIndex((s) => s.title === bestSong.title);
+    // Two versions can both be in the top 10. Fill both slots, because neither
+    // can be guessed again after this.
+    const matchingTitles = new Set(matchingSongs.map((song) => song.title));
+    const topTenIndices = state.topTen.flatMap((song, i) =>
+      matchingTitles.has(song.title) ? [i] : [],
+    );
 
-    if (topTenIndex !== -1) {
-      const newRevealed = new Set(state.revealedIndices);
-      newRevealed.add(topTenIndex);
-
-      const newGuessedIndices = new Set(state.guessedIndices);
-      newGuessedIndices.add(topTenIndex);
+    if (topTenIndices.length > 0) {
+      const topTenIndex = topTenIndices[0];
+      const newRevealed = new Set([...state.revealedIndices, ...topTenIndices]);
+      const newGuessedIndices = new Set([...state.guessedIndices, ...topTenIndices]);
 
       const isWon = newRevealed.size === 10;
       const newTotalGuesses = state.totalGuesses + 1;
