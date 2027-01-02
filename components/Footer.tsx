@@ -21,7 +21,7 @@ export default function Footer() {
           >
             Kworb.net
           </a>. All artist
-          names, images, and trademarks belong to their respective owners. Not
+          names and trademarks belong to their respective owners. Not
           affiliated with Spotify or any listed artist.
         </p>
         <p className="space-x-3">

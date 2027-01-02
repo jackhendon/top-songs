@@ -10,7 +10,7 @@
  *   3. No artist in the anglo pool has an unmapped genre that looks
  *      non-English, unless it is listed in _allowUnmapped with a reason.
  *
- * Check 3 catches new problems after each weekly crawl.
+ * Check 3 catches new problems after the artist details are edited.
  */
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -21,9 +21,9 @@ const read = (p) => JSON.parse(readFileSync(join(root, p), "utf8"));
 
 const scenes = read("data/artist-scenes.json");
 const snapshot = read("data/artist-snapshot.json");
+const details = read("data/artist-details.json");
 
 const MIN_STREAMS = 300_000_000;
-const MIN_FOLLOWERS = 10_000_000;
 
 /** Words that suggest a genre is a language or region rather than a style. */
 const NON_ANGLO = /franc|français|deutsch|german|schlager|italian|latin|reggaeton|corrido|cumbia|banda|sertanejo|funk carioca|mpb|pagode|forró|samba|piseiro|arrocha|k-pop|k-rap|k-ball|korean|j-pop|japan|anime|mandopop|cantopop|c-pop|indones|malay|pinoy|opm|p-pop|harana|kundiman|thai|viet|hindi|tamil|telugu|punjabi|bollywood|bhangra|desi|bangla|malayalam|kannada|turk|arabesk|arab|egypt|khaleeji|raï|afrobeat|amapiano|naija|nigeri|ghana|greek|hebrew|persian|polish|czech|dutch|nederpop|nordic|swed|norw|finn|portug|fado|romania|serb|croat|balkan|albanian|bulgar|hungar|russ|ukrain|batak|indorock/i;
@@ -64,7 +64,7 @@ const sceneOf = (slug, genres) => {
 const leaks = new Map();
 for (const record of Object.values(snapshot)) {
   if (record.error || record.exactMatch === false || !record.topTen) continue;
-  if ((record.followers ?? 0) < MIN_FOLLOWERS) continue;
+  if (!details[record.slug]?.wellKnown) continue;
   if (!record.topTen.some((t) => t.totalStreams >= MIN_STREAMS)) continue;
 
   const genres = record.genres ?? [];
@@ -94,7 +94,7 @@ if (errors.length) {
 const bySceneCount = {};
 for (const record of Object.values(snapshot)) {
   if (record.error || record.exactMatch === false || !record.topTen) continue;
-  if ((record.followers ?? 0) < MIN_FOLLOWERS) continue;
+  if (!details[record.slug]?.wellKnown) continue;
   const n = record.topTen.filter((t) => t.totalStreams >= MIN_STREAMS).length;
   if (!n) continue;
   const s = sceneOf(record.slug, record.genres ?? []);

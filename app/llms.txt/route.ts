@@ -25,7 +25,7 @@ export function GET() {
     "",
     `> Free browser music games built on Spotify streaming data. Guess any of ${INDEXABLE_SLUGS.length.toLocaleString("en-GB")} artists' ten most-streamed songs, play higher or lower on stream counts, or take the daily challenge.`,
     "",
-    "Stream figures are estimated all-time Spotify play counts from Kworb.net, refreshed weekly. Genres are Spotify's own artist tags. Each artist page has the artist's ten most-streamed songs with play counts, collapsed by default so the quiz is not spoiled.",
+    "Stream figures are estimated all-time Spotify play counts from Kworb.net, refreshed weekly. Genre tags came from Spotify. Each artist page has the artist's ten most-streamed songs with play counts, collapsed by default so the quiz is not spoiled.",
     "",
     "## Games",
     "",

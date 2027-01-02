@@ -4,7 +4,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowDown, ArrowUp, Check, RotateCcw, Share2, X } from "lucide-react";
 import type { HLTrack } from "@/lib/higherLower";
-import { formatStreams, spotifyImage } from "@/lib/format";
+import ArtistBadge from "./ArtistBadge";
+import { formatStreams } from "@/lib/format";
 import { buildHigherLowerShare, resultGrid, shareResult } from "@/lib/share";
 import { DAILY_KEY_PREFIX, getDailyStats } from "@/lib/dailyStats";
 import DailyStatsPanel from "@/components/DailyStatsPanel";
@@ -418,15 +419,7 @@ function TrackCard({
             }
       }
     >
-      {track.imageUrl && (
-        <img
-          src={spotifyImage(track.imageUrl)}
-          alt={track.artist}
-          width={48}
-          height={48}
-          className="w-12 h-12 rounded-full object-cover"
-        />
-      )}
+      <ArtistBadge name={track.artist} size={48} />
       <p className="font-display font-bold text-text-primary leading-tight">
         {track.title}
       </p>

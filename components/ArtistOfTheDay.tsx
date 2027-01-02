@@ -1,17 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { Music2 } from "lucide-react";
-import { spotifyImage } from "@/lib/format";
+import ArtistBadge from "./ArtistBadge";
 
 interface ArtistOfTheDayProps {
   slug: string;
   name: string;
-  imageUrl?: string;
   bio: string;
 }
 
-export default function ArtistOfTheDay({ slug, name, imageUrl, bio }: ArtistOfTheDayProps) {
+export default function ArtistOfTheDay({ slug, name, bio }: ArtistOfTheDayProps) {
   return (
     <div className="mb-6">
       <p className="text-sm text-text-muted mb-3 font-sans font-medium">
@@ -19,23 +17,7 @@ export default function ArtistOfTheDay({ slug, name, imageUrl, bio }: ArtistOfTh
       </p>
       <div className="card bg-card-surface p-4">
         <div className="flex items-center gap-4">
-          {imageUrl ? (
-            <img
-              src={spotifyImage(imageUrl)}
-              alt={name}
-              width={64}
-              height={64}
-              className="w-16 h-16 rounded-full object-cover shrink-0"
-              style={{ border: "2px solid var(--raw-card-border)" }}
-            />
-          ) : (
-            <div
-              className="w-16 h-16 rounded-full bg-bg-tertiary flex items-center justify-center shrink-0"
-              style={{ border: "2px solid var(--raw-card-border)" }}
-            >
-              <Music2 className="w-7 h-7 text-text-faint" />
-            </div>
-          )}
+          <ArtistBadge name={name} size={64} />
 
           <div className="flex-1 min-w-0">
             <div className="font-display text-lg font-bold text-text-primary tracking-[-0.02em]">

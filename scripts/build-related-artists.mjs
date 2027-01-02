@@ -10,13 +10,16 @@
  * the directory.
  *
  * Scoring, most important first:
- *   1. Shared Spotify genres. Only about 65% of artists have any, so this
+ *   1. Shared genres. Only about 65% of artists have any, so this
  *      cannot be the only signal.
- *   2. Similar follower counts, on a log scale, so Taylor Swift is not linked
- *      to an artist with 300 followers just because the genres match.
+ *   2. Similar top 10 stream totals, on a log scale, so Taylor Swift is not linked
+ *      to an artist with 300 plays just because the genres match.
  *   3. Similar catalogue size, as a weak tiebreaker.
  *
  * Every artist then gets at least one link pointing to it.
+ *
+ * Run it by hand after changing the artist list. Genres do not change from
+ * week to week, so the weekly refresh does not.
  *
  * Usage: node scripts/build-related-artists.mjs
  */
@@ -36,7 +39,7 @@ const snapshot = JSON.parse(fs.readFileSync(SNAPSHOT_PATH, "utf8"));
 
 // Hand-picked genres for about 200 artists. Spotify has no genres for 71 of
 // them, including Taylor Swift, The Weeknd, Coldplay and Billie Eilish, so
-// without these they would be matched on follower count alone.
+// without these they would be matched on stream totals alone.
 const curatedTags = fs.existsSync(TAGS_PATH)
   ? JSON.parse(fs.readFileSync(TAGS_PATH, "utf8"))
   : {};
@@ -53,9 +56,8 @@ const artists = Object.values(snapshot)
       name: a.spotifyName || a.name,
       genres: new Set([...(a.genres ?? []), ...(curated?.genre ?? [])]),
       eras: new Set(curated?.era ?? []),
-      followers: a.followers ?? 0,
       catalogueSize: a.catalogueSize ?? 0,
-      logFollowers: Math.log10(Math.max(a.followers ?? 0, 1)),
+      logStreams: Math.log10(Math.max(a.totalStreamsTopTen ?? 0, 1)),
       logCatalogue: Math.log10(Math.max(a.catalogueSize ?? 0, 1)),
     };
   });
@@ -76,12 +78,12 @@ function score(a, b) {
   // Both on a log scale: ten times apart scores about 0.
   const popularity = Math.max(
     0,
-    1 - Math.abs(a.logFollowers - b.logFollowers),
+    1 - Math.abs(a.logStreams - b.logStreams),
   );
   const depth = Math.max(0, 1 - Math.abs(a.logCatalogue - b.logCatalogue));
 
   // Genre counts most when there is one. When neither artist has genres,
-  // followers and catalogue size make up the whole score.
+  // streams and catalogue size make up the whole score.
   return genre * 10 + era * 2 + popularity * 3 + depth;
 }
 

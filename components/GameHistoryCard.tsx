@@ -2,7 +2,8 @@
 
 import { GameHistoryEntry } from "@/lib/historyStore";
 import { formatTime, formatDate, pluralize } from "@/lib/format";
-import { Music2, Trophy, Flag } from "lucide-react";
+import ArtistBadge from "./ArtistBadge";
+import { Trophy, Flag } from "lucide-react";
 
 export default function GameHistoryCard({ entry }: { entry: GameHistoryEntry }) {
   const isWon = entry.outcome === "won";
@@ -10,18 +11,7 @@ export default function GameHistoryCard({ entry }: { entry: GameHistoryEntry }) 
   return (
     <div className="card">
       <div className="flex items-center p-3 sm:p-4 gap-3">
-        {entry.artistImage ? (
-          <img
-            src={entry.artistImage}
-            alt={entry.artistName}
-            className="w-10 h-10 rounded-full object-cover shrink-0"
-            style={{ border: '2px solid var(--raw-card-border)' }}
-          />
-        ) : (
-          <div className="w-10 h-10 rounded-full bg-bg-tertiary flex items-center justify-center shrink-0" style={{ border: '2px solid var(--raw-card-border)' }}>
-            <Music2 className="w-5 h-5 text-text-faint" />
-          </div>
-        )}
+        <ArtistBadge name={entry.artistName} />
 
         <div className="flex-1 min-w-0">
           <div className="font-sans font-semibold text-base text-text-primary truncate">

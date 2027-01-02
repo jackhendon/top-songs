@@ -9,6 +9,7 @@ import {
   artistNameToSlug,
   slugToArtistName,
 } from "@/lib/slugs";
+import { findArtist } from "@/lib/artistAutocomplete";
 import { trackArtistSearch, trackError } from "@/lib/analytics";
 import ArtistAutocomplete from "./ArtistAutocomplete";
 import ArtistOfTheDay from "./ArtistOfTheDay";
@@ -16,7 +17,6 @@ import ArtistOfTheDay from "./ArtistOfTheDay";
 interface DailyArtist {
   slug: string;
   name: string;
-  imageUrl?: string;
   bio: string;
 }
 
@@ -38,31 +38,18 @@ export default function ArtistSelector({ dailyArtist }: { dailyArtist: DailyArti
     router.push(`/artist/${slug}`);
   };
 
-  const handleFreeformSearch = async (name: string) => {
+  const handleFreeformSearch = (query: string) => {
+    const artist = findArtist(query);
+    if (!artist) {
+      const message = `We don't have "${query}". Check the spelling or try another artist.`;
+      trackError("artist_search", "Artist not found", { artist_name: query });
+      setError(message);
+      return;
+    }
     setLoading(true);
     setError(null);
-
-    try {
-      const response = await fetch(
-        `/api/artist?name=${encodeURIComponent(name)}`,
-      );
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to fetch artist");
-      }
-
-      const data = await response.json();
-      trackArtistSearch(data.artistName, "search");
-
-      const slug = artistNameToSlug(data.artistName);
-      router.push(`/artist/${slug}`);
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      trackError("artist_search", message, { artist_name: name });
-      setError(message);
-      setLoading(false);
-    }
+    trackArtistSearch(artist.name, "search");
+    router.push(`/artist/${artist.slug}`);
   };
 
   return (

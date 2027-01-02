@@ -1,7 +1,8 @@
 import { INDEXABLE_SLUGS, getArtistSnapshot } from "./artistSnapshot";
 
 /**
- * Genre pages, built from the Spotify genre tags in data/artist-snapshot.json.
+ * Genre pages, built from the genre tags in data/artist-details.json, which
+ * came from Spotify and are now kept by hand.
  *
  * They answer searches like "most streamed k-pop artists", and give search
  * engines a second way to reach artist pages besides the A to Z directory.
@@ -16,10 +17,8 @@ const MIN_GENRE_ARTISTS = 8;
 export interface GenreArtist {
   slug: string;
   name: string;
-  followers: number | null;
   totalTopTen: number;
   biggestStreams: number;
-  imageUrl: string | null;
 }
 
 export interface Genre {
@@ -88,10 +87,8 @@ function build(): Map<string, Genre> {
       list.push({
         slug,
         name: record.spotifyName || record.name,
-        followers: record.followers ?? null,
         totalTopTen: total,
         biggestStreams: record.topTen[0].totalStreams,
-        imageUrl: record.imageUrl ?? null,
       });
       byTag.set(tag, list);
     }

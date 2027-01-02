@@ -49,7 +49,6 @@ function snapshotMetadata(record: ReturnType<typeof getArtistSnapshot>) {
   return {
     artistName: record.spotifyName || record.name,
     artistId: record.spotifyId,
-    imageUrl: record.imageUrl ?? undefined,
   };
 }
 
@@ -126,7 +125,6 @@ export default async function ArtistPage({ params }: PageProps) {
       <ArtistGame
         artistName={metadata.artistName}
         artistId={metadata.artistId}
-        artistImage={metadata.imageUrl}
         slug={slug}
       >
         <section className="max-w-2xl mx-auto px-4 pb-10 space-y-4">
@@ -165,13 +163,11 @@ export default async function ArtistPage({ params }: PageProps) {
       <ArtistSchema
         artistName={name}
         artistSlug={slug}
-        artistImage={record.imageUrl ?? undefined}
         genres={facts.genres}
       />
       <ArtistGame
         artistName={name}
         artistId={record.spotifyId ?? ""}
-        artistImage={record.imageUrl ?? undefined}
         slug={slug}
         relatedArtists={related}
       >

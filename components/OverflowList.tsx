@@ -1,6 +1,6 @@
 import { Star } from "lucide-react";
 import { Song } from "@/lib/types";
-import { pluralize } from "@/lib/format";
+import { formatStreams, pluralize } from "@/lib/format";
 
 interface OverflowListProps {
   songs: Song[];
@@ -37,7 +37,7 @@ export default function OverflowList({ songs }: OverflowListProps) {
                   {song.title}
                 </h4>
                 <p className="text-xs text-text-muted font-sans mt-0.5">
-                  {song.totalStreams.toLocaleString()} streams
+                  {formatStreams(song.totalStreams)} streams
                 </p>
               </div>
             </div>

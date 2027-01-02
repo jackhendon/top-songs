@@ -59,3 +59,23 @@ export function searchArtists(
     .slice(0, maxResults)
     .map((r) => r.item);
 }
+
+/** Lower case, with no accents, spaces or punctuation. Keeps every alphabet. */
+function foldName(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]/gu, "");
+}
+
+/**
+ * The artist meant by a name typed in full: the same name ignoring accents and
+ * punctuation, or the best suggestion if there is none.
+ */
+export function findArtist(query: string): ArtistAutocompleteItem | undefined {
+  const target = foldName(query);
+  const exact =
+    target && AUTOCOMPLETE_ARTISTS.find((a) => foldName(a.name) === target);
+  return exact || searchArtists(query, 1)[0];
+}

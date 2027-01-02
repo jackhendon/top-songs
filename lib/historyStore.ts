@@ -5,7 +5,6 @@ export interface GameHistoryEntry {
   id: string;
   artistName: string;
   artistId: string;
-  artistImage?: string;
   datePlayed: number;
   totalGuesses: number;
   slotsRevealed: number;

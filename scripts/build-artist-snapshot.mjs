@@ -1,14 +1,15 @@
 #!/usr/bin/env node
 /**
- * Builds data/artist-snapshot.json: one record per artist with everything the
- * artist page needs to render on the server.
+ * Crawls Kworb once a week and writes everything the site needs, so neither
+ * the artist pages nor the quiz make a live lookup:
  *
- * Fetching this per page would mean a Spotify search and a Kworb scrape for
- * each of about 3,000 pages, at around 2 seconds each, and a lot of load on a
- * small site with no API. So we crawl slowly, once a week, and commit the
- * result.
+ *   data/artist-snapshot.json   one record per artist, for the pages
+ *   public/songs/<slug>.json    the artist's full song list, for the quiz
+ *   public/data-refresh.json    when the last full crawl finished
  *
- * The game itself still calls /api/artist for the full, current song list.
+ * Which artist each slug means comes from data/artist-details.json, kept by
+ * hand. To add an artist, add them to data/artists.json and to that file with
+ * the ID from their Kworb page address.
  *
  * Usage:
  *   node scripts/build-artist-snapshot.mjs                 # resume, skip done
@@ -29,7 +30,9 @@ import { parseKworbSongs } from "../lib/kworb.mjs";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ARTISTS_PATH = path.join(ROOT, "data", "artists.json");
 const SNAPSHOT_PATH = path.join(ROOT, "data", "artist-snapshot.json");
-const OVERRIDES_PATH = path.join(ROOT, "data", "artist-overrides.json");
+const DETAILS_PATH = path.join(ROOT, "data", "artist-details.json");
+const SONGS_DIR = path.join(ROOT, "public", "songs");
+const REFRESH_PATH = path.join(ROOT, "public", "data-refresh.json");
 
 // Kworb has no API and no published rate limit, so keep the load low: a few
 // requests at a time with a pause between each. A full run takes about half an
@@ -50,30 +53,9 @@ const FORCE = flag("--force");
 const LIMIT = value("--limit") ? Number(value("--limit")) : undefined;
 const ONLY = value("--only")?.split(",").map((s) => s.trim());
 
-// --- env ---
-
-function loadEnv() {
-  const file = path.join(ROOT, ".env.local");
-  if (!fs.existsSync(file)) return;
-  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-    const eq = line.indexOf("=");
-    if (eq < 1 || line.trimStart().startsWith("#")) continue;
-    const key = line.slice(0, eq).trim();
-    if (!process.env[key]) process.env[key] = line.slice(eq + 1).trim();
-  }
-}
-
 // --- helpers ---
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-function foldName(name) {
-  return name
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
-}
 
 /** Retries on 429 and 5xx, respecting Retry-After. Other errors are thrown. */
 async function fetchWithRetry(url, options = {}, label = url) {
@@ -103,97 +85,6 @@ async function fetchWithRetry(url, options = {}, label = url) {
   throw lastError;
 }
 
-// --- Spotify ---
-
-let token = null;
-let tokenExpiresAt = 0;
-
-async function getToken() {
-  if (token && Date.now() < tokenExpiresAt) return token;
-
-  const id = process.env.SPOTIFY_CLIENT_ID;
-  const secret = process.env.SPOTIFY_CLIENT_SECRET;
-  if (!id || !secret) {
-    throw new Error(
-      "SPOTIFY_CLIENT_ID and SPOTIFY_CLIENT_SECRET must be set (.env.local)",
-    );
-  }
-
-  const res = await fetchWithRetry(
-    "https://accounts.spotify.com/api/token",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/x-www-form-urlencoded",
-        Authorization:
-          "Basic " + Buffer.from(`${id}:${secret}`).toString("base64"),
-      },
-      body: "grant_type=client_credentials",
-    },
-    "spotify token",
-  );
-  if (!res.ok) throw new Error(`Spotify token failed: ${res.status}`);
-
-  const data = await res.json();
-  token = data.access_token;
-  tokenExpiresAt = Date.now() + (data.expires_in - 60) * 1000;
-  return token;
-}
-
-/**
- * Same as searchSpotifyArtist in lib/getArtistData.ts: ask for 10 results and
- * prefer an exact name match. Otherwise Spotify ranks bigger artists first, and
- * "Jão" returns João Gilberto.
- */
-async function resolveArtist(name) {
-  const accessToken = await getToken();
-  const res = await fetchWithRetry(
-    `https://api.spotify.com/v1/search?q=${encodeURIComponent(name)}&type=artist&limit=10`,
-    { headers: { Authorization: `Bearer ${accessToken}` } },
-    `spotify search ${name}`,
-  );
-  if (!res.ok) throw new Error(`Spotify search ${res.status}`);
-
-  const items = (await res.json()).artists?.items ?? [];
-  if (!items.length) return null;
-
-  const target = foldName(name);
-  const exact = items
-    .filter((a) => foldName(a.name) === target)
-    .sort((a, b) => (b.followers?.total ?? 0) - (a.followers?.total ?? 0));
-
-  const artist = exact[0] ?? items[0];
-  return {
-    spotifyId: artist.id,
-    spotifyName: artist.name,
-    exactMatch: Boolean(exact.length),
-    imageUrl: artist.images?.[0]?.url ?? null,
-    genres: artist.genres ?? [],
-    followers: artist.followers?.total ?? null,
-  };
-}
-
-/** Fetches a specific artist by Spotify id, for hand-pinned overrides. */
-async function resolveById(spotifyId) {
-  const accessToken = await getToken();
-  const res = await fetchWithRetry(
-    `https://api.spotify.com/v1/artists/${spotifyId}`,
-    { headers: { Authorization: `Bearer ${accessToken}` } },
-    `spotify artist ${spotifyId}`,
-  );
-  if (!res.ok) throw new Error(`Spotify artist lookup ${res.status}`);
-  const artist = await res.json();
-  return {
-    spotifyId: artist.id,
-    spotifyName: artist.name,
-    // Pinned by hand, so count it as a match whatever the spelling.
-    exactMatch: true,
-    imageUrl: artist.images?.[0]?.url ?? null,
-    genres: artist.genres ?? [],
-    followers: artist.followers?.total ?? null,
-  };
-}
-
 // --- Kworb ---
 
 async function fetchSongs(spotifyId) {
@@ -215,54 +106,67 @@ async function fetchSongs(spotifyId) {
   return { notFound: false, songs };
 }
 
-// --- snapshot record ---
+// --- output ---
 
-async function buildRecord(artist, overrides) {
-  // A Spotify ID pinned by hand wins over search. Search cannot tell some names
-  // apart: "V" returns Vybz Kartel first.
-  const pinned = overrides[artist.slug];
-  const resolved = pinned
-    ? await resolveById(pinned)
-    : await resolveArtist(artist.name);
-  if (!resolved) {
-    return { slug: artist.slug, name: artist.name, error: "not-on-spotify" };
+const songsPath = (slug) => path.join(SONGS_DIR, `${slug}.json`);
+
+/** Three significant figures: 123,456,789 becomes 123,000,000. */
+function roundStreams(n) {
+  const unit = 10 ** Math.max(0, Math.floor(Math.log10(n)) - 2);
+  return Math.round(n / unit) * unit;
+}
+
+/**
+ * Writes the quiz's song list as [title, streams] pairs, most streamed first.
+ *
+ * Streams are exact for the top 10 and rounded below it. These files are
+ * committed every week, and exact figures would change every line every time.
+ */
+function writeSongs(slug, songs) {
+  const pairs = songs.map(({ title, totalStreams }, i) => [
+    title,
+    i < 10 ? totalStreams : roundStreams(totalStreams),
+  ]);
+  fs.writeFileSync(
+    songsPath(slug),
+    `[\n${pairs.map((p) => JSON.stringify(p)).join(",\n")}\n]\n`,
+  );
+}
+
+async function buildRecord(artist, details) {
+  const known = details[artist.slug];
+  if (!known) {
+    return { slug: artist.slug, name: artist.name, error: "no-artist-details" };
   }
-
-  const { notFound, songs } = await fetchSongs(resolved.spotifyId);
-  if (notFound || !songs.length) {
-    return {
-      slug: artist.slug,
-      name: artist.name,
-      spotifyId: resolved.spotifyId,
-      spotifyName: resolved.spotifyName,
-      exactMatch: resolved.exactMatch,
-      imageUrl: resolved.imageUrl,
-      genres: resolved.genres,
-      followers: resolved.followers,
-      error: notFound ? "no-kworb-page" : "no-songs-parsed",
-    };
-  }
-
-  return {
+  const identity = {
     slug: artist.slug,
     name: artist.name,
-    spotifyId: resolved.spotifyId,
-    spotifyName: resolved.spotifyName,
-    exactMatch: resolved.exactMatch,
-    imageUrl: resolved.imageUrl,
-    genres: resolved.genres,
-    followers: resolved.followers,
-    // Only the top 10 is stored. The game gets the full list live from
-    // /api/artist, and nothing on the page needs the rest.
-    topTen: songs.slice(0, 10).map((s, i) => ({
+    spotifyId: known.spotifyId,
+    spotifyName: known.spotifyName,
+    exactMatch: known.exactMatch !== false,
+    genres: known.genres ?? [],
+  };
+
+  const { notFound, songs } = await fetchSongs(known.spotifyId);
+  if (notFound) {
+    fs.rmSync(songsPath(artist.slug), { force: true });
+    return { ...identity, error: "no-kworb-page" };
+  }
+  // A page with no songs is a broken response, not a real artist. Throwing
+  // keeps last week's figures.
+  if (!songs.length) throw new Error("no songs parsed");
+
+  writeSongs(artist.slug, songs);
+  const topTen = songs.slice(0, 10);
+  return {
+    ...identity,
+    topTen: topTen.map((s, i) => ({
       rank: i + 1,
       title: s.title,
       totalStreams: s.totalStreams,
     })),
     catalogueSize: songs.length,
-    totalStreamsTopTen: songs
-      .slice(0, 10)
-      .reduce((sum, s) => sum + s.totalStreams, 0),
+    totalStreamsTopTen: topTen.reduce((sum, s) => sum + s.totalStreams, 0),
     fetchedAt: new Date().toISOString(),
   };
 }
@@ -270,20 +174,9 @@ async function buildRecord(artist, overrides) {
 // --- main ---
 
 async function main() {
-  loadEnv();
-
   const artists = JSON.parse(fs.readFileSync(ARTISTS_PATH, "utf8"));
-  const overrides = Object.fromEntries(
-    Object.entries(
-      fs.existsSync(OVERRIDES_PATH)
-        ? JSON.parse(fs.readFileSync(OVERRIDES_PATH, "utf8"))
-        : {},
-    // Keys beginning with _ are documentation, not artists.
-    ).filter(([key]) => !key.startsWith("_")),
-  );
-  if (Object.keys(overrides).length) {
-    console.log(`${Object.keys(overrides).length} hand-pinned Spotify ids in use`);
-  }
+  const details = JSON.parse(fs.readFileSync(DETAILS_PATH, "utf8"));
+  fs.mkdirSync(SONGS_DIR, { recursive: true });
 
   // Always load the existing records. --force decides which artists are
   // fetched again, not which records are kept, so `--force --only kygo` does
@@ -299,7 +192,7 @@ async function main() {
   let queue = artists.filter((a) => a.slug);
   if (ONLY) queue = queue.filter((a) => ONLY.includes(a.slug));
   // Retry earlier failures. They are usually temporary.
-  if (!FORCE) queue = queue.filter((a) => !snapshot[a.slug] || snapshot[a.slug].error);
+  if (!FORCE) queue = queue.filter((a) => !snapshot[a.slug] || snapshot[a.slug].error || !fs.existsSync(songsPath(a.slug)));
   if (LIMIT) queue = queue.slice(0, LIMIT);
 
   console.log(
@@ -322,7 +215,7 @@ async function main() {
     while (cursor < queue.length) {
       const artist = queue[cursor++];
       try {
-        const record = await buildRecord(artist, overrides);
+        const record = await buildRecord(artist, details);
         snapshot[artist.slug] = record;
         if (record.error) {
           failed++;
@@ -340,7 +233,9 @@ async function main() {
       } catch (err) {
         failed++;
         done++;
-        snapshot[artist.slug] = {
+        // Keep last week's figures, if there are any. check-snapshot-health.mjs
+        // stops the run if this happened to many artists.
+        snapshot[artist.slug] ??= {
           slug: artist.slug,
           name: artist.name,
           error: String(err.message || err),
@@ -357,6 +252,14 @@ async function main() {
     Array.from({ length: CONCURRENCY }, (_, i) => worker(i)),
   );
   flush();
+  // Only a full crawl counts as a refresh. The site check reads this file to
+  // see that new data is reaching the live site.
+  if (FORCE && !ONLY && !LIMIT) {
+    fs.writeFileSync(
+      REFRESH_PATH,
+      JSON.stringify({ refreshedAt: new Date().toISOString() }) + "\n",
+    );
+  }
 
   const records = Object.values(snapshot);
   const errors = records.filter((r) => r.error);

@@ -15,7 +15,6 @@ export interface GameState {
   // Artist data
   artistName: string;
   artistId: string;
-  artistImage?: string;
 
   // Song data
   allSongs: Song[]; // All songs from the artist
@@ -42,7 +41,6 @@ export interface GameState {
   startGame: (
     artistName: string,
     artistId: string,
-    artistImage: string | undefined,
     songs: Song[],
     topTen: Song[],
   ) => void;
@@ -83,7 +81,7 @@ function markPlayerStarted(
 }
 
 function saveToHistory(
-  state: Pick<GameState, "artistName" | "artistId" | "artistImage" | "gameStartedAt" | "overflowSongs">,
+  state: Pick<GameState, "artistName" | "artistId" | "gameStartedAt" | "overflowSongs">,
   opts: { totalGuesses: number; slotsRevealed: number; outcome: "won" | "gave_up" },
 ) {
   const timeSeconds = getElapsedSeconds(state.gameStartedAt);
@@ -91,7 +89,6 @@ function saveToHistory(
     id: crypto.randomUUID(),
     artistName: state.artistName,
     artistId: state.artistId,
-    artistImage: state.artistImage,
     datePlayed: Date.now(),
     totalGuesses: opts.totalGuesses,
     slotsRevealed: opts.slotsRevealed,
@@ -106,7 +103,6 @@ export const useGameStore = create<GameState>((set, get) => ({
   // Initial state
   artistName: "",
   artistId: "",
-  artistImage: undefined,
   allSongs: [],
   topTen: [],
   revealedIndices: new Set(),
@@ -123,11 +119,10 @@ export const useGameStore = create<GameState>((set, get) => ({
   error: null,
 
   // Load a new game. Not a start: nobody has played yet.
-  startGame: (artistName, artistId, artistImage, songs, topTen) => {
+  startGame: (artistName, artistId, songs, topTen) => {
     set({
       artistName,
       artistId,
-      artistImage,
       allSongs: songs,
       topTen,
       revealedIndices: new Set(),
@@ -317,8 +312,7 @@ export const useGameStore = create<GameState>((set, get) => ({
     set({
       artistName: "",
       artistId: "",
-      artistImage: undefined,
-      allSongs: [],
+          allSongs: [],
       topTen: [],
       revealedIndices: new Set(),
       guessedIndices: new Set(),

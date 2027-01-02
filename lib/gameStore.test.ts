@@ -16,12 +16,12 @@ const titles = [
   "Six", "Seven", "Eight", "Nine", "Ten", "Eleven",
 ];
 const songs = titles.map((title, i) => ({
-  rank: i + 1, title, totalStreams: 100 - i, dailyStreams: 0,
+  rank: i + 1, title, totalStreams: 100 - i,
 }));
 
 describe("makeGuess", () => {
   beforeEach(() => {
-    useGameStore.getState().startGame("A", "id", undefined, songs, songs.slice(0, 10));
+    useGameStore.getState().startGame("A", "id", songs, songs.slice(0, 10));
   });
 
   it("fills every slot that holds a version of the song", () => {
