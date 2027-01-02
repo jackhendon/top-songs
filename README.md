@@ -53,7 +53,7 @@ Game history stays in your browser's `localStorage`. Analytics use no cookies, a
 - [Next.js 16](https://nextjs.org) (App Router) with React 19 and TypeScript
 - Tailwind CSS 4
 - Zustand for game and history state, persisted to `localStorage`
-- Spotify Web API for artist metadata and images; [Kworb](https://kworb.net) for stream counts, parsed with Cheerio
+- Spotify Web API for artist metadata and images; [Kworb](https://kworb.net) for stream counts, parsed with parse5
 - `string-similarity` for matching song titles with typos (it also ignores "feat.", remaster tags and punctuation)
 - PostHog for cookieless product analytics
 - Vitest for unit tests

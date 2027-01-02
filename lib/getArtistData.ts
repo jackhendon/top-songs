@@ -1,6 +1,6 @@
 import { unstable_cache } from "next/cache";
-import * as cheerio from "cheerio";
-import { Song, ArtistData } from "./types";
+import { parseKworbSongs } from "./kworb.mjs";
+import { ArtistData } from "./types";
 
 // --- Spotify token caching ---
 
@@ -129,21 +129,6 @@ async function getSpotifyArtistById(
   };
 }
 
-// --- Stream count parsing ---
-
-function parseStreamCount(text: string): number {
-  if (!text || text.trim() === "") return 0;
-
-  const cleaned = text.replace(/[,\s]/g, "");
-
-  if (!/^\d+(\.\d+)?$/.test(cleaned)) {
-    return 0;
-  }
-
-  const num = parseFloat(cleaned);
-  return isNaN(num) ? 0 : Math.floor(num);
-}
-
 // --- Core data fetching (uncached) ---
 
 async function fetchArtistData(
@@ -183,74 +168,21 @@ async function fetchArtistData(
     throw new Error(`HTTP error! status: ${response.status}`);
   }
 
-  const html = await response.text();
-  const $ = cheerio.load(html);
+  const parsed = parseKworbSongs(await response.text());
 
-  const songs: Song[] = [];
-  const table = $("table.addpos.sortable");
-
-  if (!table.length) {
+  if (!parsed) {
     throw new Error("Could not find song data table on Kworb page");
   }
 
-  const rows = table.find("tbody tr");
-  console.log(`Found ${rows.length} rows in table`);
-
-  rows.each((index, row) => {
-    const $row = $(row);
-    const cells = $row.find("td");
-
-    if (cells.length < 2) return;
-
-    let title = "";
-    const streamCounts: number[] = [];
-
-    cells.each((i, cell) => {
-      const $cell = $(cell);
-      const cellText = $cell.text().trim();
-
-      const link = $cell.find("a");
-      if (link.length > 0) {
-        if (!title) title = link.text().trim();
-      // Skip the title cell. The row takes the largest number it finds, so a
-      // title made of digits, like Slipknot's "742617000027", would be read as
-      // 742 billion streams. The real record is about 4.5 billion.
-        return;
-      }
-
-      const parsed = parseStreamCount(cellText);
-      if (parsed > 0) {
-        streamCounts.push(parsed);
-      }
-    });
-
-    if (title && streamCounts.length > 0) {
-      const sortedStreams = [...streamCounts].sort((a, b) => b - a);
-
-      songs.push({
-        rank: index + 1,
-        title,
-        totalStreams: sortedStreams[0] || 0,
-        dailyStreams: sortedStreams[1] || 0,
-      });
-    }
-  });
-
-  if (songs.length === 0) {
+  if (parsed.length === 0) {
     throw new Error(
       "No songs found for this artist. The page structure might have changed.",
     );
   }
 
-  console.log(`Successfully parsed ${songs.length} songs`);
+  console.log(`Successfully parsed ${parsed.length} songs`);
 
-  // Most streamed first, then number the ranks.
-  songs.sort((a, b) => b.totalStreams - a.totalStreams);
-
-  songs.forEach((song, index) => {
-    song.rank = index + 1;
-  });
-
+  const songs = parsed.map((song, index) => ({ rank: index + 1, ...song }));
   const topTen = songs.slice(0, 10);
 
   return {
