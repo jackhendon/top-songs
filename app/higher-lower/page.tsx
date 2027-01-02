@@ -37,7 +37,7 @@ const FAQ = [
   {
     question: "Which songs can come up?",
     answer:
-      "Tracks with over 300 million streams, by artists with at least 10 million Spotify followers. Each run stays within one music scene, because comparing a song you know with one you have never heard of is just a guess.",
+      "Tracks with over 300 million streams, by artists with a big following. Each run stays within one music scene, because comparing a song you know with one you have never heard of is just a guess.",
   },
   {
     question: "What counts as a good streak?",
@@ -99,8 +99,8 @@ export default function HigherLowerPage() {
             </h2>
             <p className="text-sm text-text-secondary font-sans leading-relaxed">
               The pool is {poolSize.toLocaleString("en-GB")} tracks, every one
-              past 300 million Spotify streams, drawn from artists with 10
-              million or more followers. Between them they account for over 2
+              past 300 million Spotify streams, drawn from artists with a big
+              following. Between them they account for over 2
               trillion plays.
             </p>
             <p className="text-sm text-text-secondary font-sans leading-relaxed">

@@ -3,7 +3,6 @@ import ArtistSelector from "@/components/ArtistSelector";
 import Footer from "@/components/Footer";
 import ModePicker from "@/components/ModePicker";
 import { getDailyArtistSlug, ARTIST_BIOS } from "@/lib/artistBios";
-import { getArtistMetadata } from "@/lib/getArtistMetadata";
 import { slugToArtistName } from "@/lib/slugs";
 import { toJsonLd } from "@/lib/jsonLd";
 
@@ -29,14 +28,15 @@ const SITE_SCHEMA = [
   },
 ];
 
-export default async function HomePage() {
+// The artist of the day is fixed when the page is built, so rebuild hourly.
+export const revalidate = 3600;
+
+export default function HomePage() {
   const dailySlug = getDailyArtistSlug();
   const dailyName = slugToArtistName(dailySlug);
-  const meta = await getArtistMetadata(dailyName);
   const dailyArtist = {
     slug: dailySlug,
     name: dailyName,
-    imageUrl: meta?.imageUrl,
     bio: ARTIST_BIOS[dailySlug],
   };
 

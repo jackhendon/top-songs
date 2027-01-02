@@ -30,7 +30,7 @@ A random pair of songs is often a near-tie, or two songs nobody has heard of. Pa
 
 ### One music scene per run
 
-Over a third of players are not English speakers, and Arctic Monkeys against Bad Bunny is a guess for most people whichever side they know. Each run stays within one scene (anglo, latin, k-pop, french, afro and nine more), based on Spotify's genre tags and a file that can be edited by hand.
+Over a third of players are not English speakers, and Arctic Monkeys against Bad Bunny is a guess for most people whichever side they know. Each run stays within one scene (anglo, latin, k-pop, french, afro and nine more), based on genre tags and a file that can be edited by hand.
 
 ### The same daily for everyone
 
@@ -38,11 +38,11 @@ The daily chain comes from a random number generator seeded with the date, so ev
 
 ### Light load on Kworb
 
-Kworb has no API. A scheduled GitHub Action crawls it once a week, slowly (three requests at a time, 350ms apart), and commits the result as a snapshot. Artist pages render from that snapshot instead of scraping on every request.
+Kworb has no API. A scheduled GitHub Action crawls it once a week, slowly (three requests at a time, 350ms apart), and commits the result. Artist pages and quizzes both use those files, so playing a game makes no request to Kworb.
 
 ### Checks that catch bad data
 
-A failed crawl could put thousands of empty pages live. The weekly job compares the new snapshot with the old one and stops the deploy if usable artists drop by more than 2%. Other checks make sure answers are never visible when a page loads, that the scene mapping matches real genre tags, and that the house style holds. CI runs lint, type checks, unit tests and a build on every pull request.
+A failed crawl could put thousands of empty pages live. The weekly job compares the new snapshot with the old one and stops the deploy if more than 2% of artists are lost or could not be refreshed. A scheduled check of the live site opens an issue if it is down or the new data did not deploy. Other checks make sure answers are never visible when a page loads, that the scene mapping matches real genre tags, and that the house style holds. CI runs lint, type checks, unit tests and a build on every pull request.
 
 ### Privacy
 
@@ -53,7 +53,7 @@ Game history stays in your browser's `localStorage`. Analytics use no cookies, a
 - [Next.js 16](https://nextjs.org) (App Router) with React 19 and TypeScript
 - Tailwind CSS 4
 - Zustand for game and history state, persisted to `localStorage`
-- Spotify Web API for artist metadata and images; [Kworb](https://kworb.net) for stream counts, parsed with parse5
+- [Kworb](https://kworb.net) for stream counts, parsed with parse5
 - `string-similarity` for matching song titles with typos (it also ignores "feat.", remaster tags and punctuation)
 - PostHog for cookieless product analytics
 - Vitest for unit tests
@@ -65,15 +65,16 @@ Game history stays in your browser's `localStorage`. Analytics use no cookies, a
 app/          Routes: home, /artist/[slug], /higher-lower, /daily, /directory, /faq, plus API routes
 components/   Game boards, guess input, autocomplete, cards and layout
 lib/          Game logic (song matching, higher/lower, daily seeding), stores, analytics, SEO helpers
-data/         Committed artist snapshot, scene mapping, overrides and related artists
+data/         Committed artist snapshot, artist details, scene mapping and related artists
+public/songs/ Each artist's full song list, one file per artist, for the quiz
 scripts/      Crawler, related-artist builder and the data and content checks
-.github/      CI, the weekly data refresh and its freshness check
+.github/      CI, the weekly data refresh, its freshness check and the live site check
 docs/         Analytics events and design notes
 ```
 
 ## Running it locally
 
-You need Node.js 20 or later and a free [Spotify developer app](https://developer.spotify.com/dashboard) for the client ID and secret.
+You need Node.js 20 or later. No accounts or API keys.
 
 ```bash
 git clone https://github.com/jackhendon/top-songs.git
@@ -81,24 +82,13 @@ cd top-songs
 npm install
 ```
 
-Create `.env.local` in the project root:
-
-```bash
-SPOTIFY_CLIENT_ID=your-client-id
-SPOTIFY_CLIENT_SECRET=your-client-secret
-
-# Optional. Analytics are skipped in development.
-# NEXT_PUBLIC_POSTHOG_KEY=
-# NEXT_PUBLIC_POSTHOG_HOST=https://eu.i.posthog.com
-```
-
-Then start the dev server and open [http://localhost:3000](http://localhost:3000):
+Start the dev server and open [http://localhost:3000](http://localhost:3000):
 
 ```bash
 npm run dev
 ```
 
-Artist pages work straight away from the snapshot in `data/`, with no crawl needed.
+Pages and quizzes work straight away from the committed data, with no crawl needed.
 
 ### Useful scripts
 
@@ -108,14 +98,15 @@ Artist pages work straight away from the snapshot in `data/`, with no crawl need
 | `npm run lint` | ESLint |
 | `npm run typecheck` | TypeScript, no output |
 | `npm test` | Unit tests (Vitest) |
-| `npm run snapshot` | Rebuild the artist snapshot from Spotify and Kworb. Resumes by default; add `-- --limit 25` for a smoke test or `-- --force` for a full refresh |
+| `npm run snapshot` | Rebuild the artist data from Kworb. Resumes by default; add `-- --limit 25` for a smoke test or `-- --force` for a full refresh |
 | `npm run related` | Recompute related artists from the snapshot |
+| `npm run check:site` | Check that the live site works |
 | `npm run check:spoilers` | Check that a running server never shows answers on page load |
 | `npm run check:scenes` | Check the scene mapping against the real genre tags |
 | `npm run check:style` | Check our own text for em-dashes (house style) |
 
 ## Data and credits
 
-Stream counts come from [Kworb.net](https://kworb.net), which collects public Spotify data. They are close estimates, updated weekly, not live figures. Top Songs is an independent fan project and is not affiliated with Spotify. Artist names, images and trademarks belong to their owners.
+Stream counts come from [Kworb.net](https://kworb.net), which collects public Spotify data. They are close estimates, updated weekly, not live figures. Top Songs is an independent fan project and is not affiliated with Spotify. Artist names and trademarks belong to their owners.
 
 Built by [Jack Hendon](https://jackhendon.com).

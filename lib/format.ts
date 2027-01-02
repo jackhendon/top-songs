@@ -41,48 +41,7 @@ export function formatStreams(streams: number): string {
   return streams.toLocaleString("en-GB");
 }
 
-/** "12.3M", "450K". */
-export function formatFollowers(count: number): string {
-  if (count >= 1_000_000) {
-    return `${(count / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
-  }
-  if (count >= 999_500) {
-    return "1M";
-  }
-  if (count >= 1_000) {
-    return `${Math.round(count / 1_000)}K`;
-  }
-  return count.toLocaleString("en-GB");
-}
-
 /** "Drake's", but "The Beatles'". About one artist name in eight ends in s. */
 export function possessive(name: string): string {
   return /s$/i.test(name) ? `${name}'` : `${name}'s`;
-}
-
-/**
- * The first 16 characters of a Spotify image ID set its size. The API returns
- * the 640px image (about 62 KB), but most photos show at 40px, so swap in the
- * 160px one (about 7 KB).
- *
- * Any URL that does not look like a Spotify image is returned unchanged.
- */
-const SPOTIFY_IMAGE_SIZES = {
-  160: "ab6761610000f178",
-  320: "ab67616100005174",
-  640: "ab6761610000e5eb",
-} as const;
-
-export function spotifyImage(
-  url: string | undefined,
-  size: keyof typeof SPOTIFY_IMAGE_SIZES = 160,
-): string | undefined {
-  if (!url) return url;
-
-  const [base, id] = url.split("/image/");
-  if (!id || id.length <= 16 || !/^https:\/\/i\.scdn\.co$/.test(base)) {
-    return url;
-  }
-
-  return `${base}/image/${SPOTIFY_IMAGE_SIZES[size]}${id.slice(16)}`;
 }

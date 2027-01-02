@@ -4,7 +4,7 @@ import Link from "next/link";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import { ALL_GENRES, getGenre, relatedGenres } from "@/lib/genres";
-import { formatFollowers, formatStreams } from "@/lib/format";
+import { formatStreams } from "@/lib/format";
 import { toJsonLd } from "@/lib/jsonLd";
 
 interface PageProps {
@@ -70,7 +70,7 @@ export default async function GenrePage({ params }: PageProps) {
     },
     {
       question: "How is this list ranked?",
-      answer: `By the combined Spotify streams of each artist's ten most-streamed songs, from Kworb.net figures refreshed weekly. Genre tags come from Spotify, so an artist can appear under more than one genre.`,
+      answer: `By the combined Spotify streams of each artist's ten most-streamed songs, from Kworb.net figures refreshed weekly. Genre tags came from Spotify, and an artist can appear under more than one genre.`,
     },
   ];
 
@@ -146,7 +146,7 @@ export default async function GenrePage({ params }: PageProps) {
             {/* Styles are set on the table, not on each cell. The biggest
                 genres have over 100 rows, and classes on every cell made up
                 most of the page size. */}
-            <table className="w-full text-sm text-left tabular-nums [&_th]:py-1 [&_th]:pr-3 [&_th]:font-medium [&_td]:py-1.5 [&_td]:pr-3 [&_tbody_tr]:border-t [&_tbody_tr]:border-border-primary [&_td]:text-text-secondary [&_td:nth-child(n+3)]:text-right [&_th:nth-child(n+3)]:text-right [&_td:nth-child(4)]:hidden [&_th:nth-child(4)]:hidden sm:[&_td:nth-child(4)]:table-cell sm:[&_th:nth-child(4)]:table-cell [&_a]:text-text-primary [&_a]:underline [&_a]:underline-offset-2">
+            <table className="w-full text-sm text-left tabular-nums [&_th]:py-1 [&_th]:pr-3 [&_th]:font-medium [&_td]:py-1.5 [&_td]:pr-3 [&_tbody_tr]:border-t [&_tbody_tr]:border-border-primary [&_td]:text-text-secondary [&_td:nth-child(n+3)]:text-right [&_th:nth-child(n+3)]:text-right [&_a]:text-text-primary [&_a]:underline [&_a]:underline-offset-2">
               <caption className="sr-only">
                 {`${label} artists ranked by combined Spotify streams of their top 10 songs`}
               </caption>
@@ -155,7 +155,6 @@ export default async function GenrePage({ params }: PageProps) {
                   <th scope="col">#</th>
                   <th scope="col">Artist</th>
                   <th scope="col">Top 10 streams</th>
-                  <th scope="col">Followers</th>
                 </tr>
               </thead>
               <tbody>
@@ -168,7 +167,6 @@ export default async function GenrePage({ params }: PageProps) {
                       </Link>
                     </td>
                     <td>{formatStreams(a.totalTopTen)}</td>
-                    <td>{a.followers ? formatFollowers(a.followers) : ""}</td>
                   </tr>
                 ))}
               </tbody>

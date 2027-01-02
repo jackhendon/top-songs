@@ -3,9 +3,9 @@
  * Stops a bad crawl from being deployed.
  *
  * The weekly refresh replaces data/artist-snapshot.json and deploys it. If
- * Spotify or Kworb fails, the crawl records the failures per artist and still
- * finishes, so without this check thousands of pages could lose their stats
- * and drop out of search results.
+ * Kworb fails, the crawl keeps last week's figures for the artists it could not
+ * fetch and still finishes, so without this check a failed crawl would look
+ * like a good one.
  *
  * It compares the new snapshot with the committed one. A refresh should change
  * stream counts, not lose artists.
@@ -16,8 +16,8 @@
 
 import fs from "node:fs";
 
-// Losing more than 2% of usable artists means the crawl failed. Kworb does not
-// drop 60 artists in a week, but a partial outage can.
+// More than 2% of artists lost, or left with old figures, means the crawl
+// failed. Kworb does not drop 60 artists in a week, but a partial outage can.
 const MAX_USABLE_LOSS_RATIO = 0.02;
 
 const [, , previousPath, currentPath] = process.argv;
@@ -57,6 +57,22 @@ if (ratio > MAX_USABLE_LOSS_RATIO) {
     `\nFAIL: lost ${lost} usable artists (${(ratio * 100).toFixed(1)}%), above the ` +
       `${MAX_USABLE_LOSS_RATIO * 100}% tolerance. This looks like a failed crawl rather ` +
       `than a real catalogue change, so the snapshot will not be committed.`,
+  );
+  process.exit(1);
+}
+
+const stale = Object.keys(current).filter(
+  (slug) =>
+    !current[slug].error &&
+    current[slug].fetchedAt === previous[slug]?.fetchedAt,
+).length;
+
+console.log(`  artists not refreshed: ${stale}`);
+
+if (after > 0 && stale / after > MAX_USABLE_LOSS_RATIO) {
+  console.error(
+    `\nFAIL: ${stale} artists could not be fetched and still have old figures, ` +
+      `above the ${MAX_USABLE_LOSS_RATIO * 100}% tolerance.`,
   );
   process.exit(1);
 }

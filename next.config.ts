@@ -20,8 +20,7 @@ const posthogAssetHost = posthogHost.replace(
 // Content Security Policy.
 //
 // Everything loads from our own domain. PostHog goes through /ingest and
-// next/font serves the fonts. The only outside resource is artist photos from
-// Spotify's image CDN.
+// next/font serves the fonts.
 //
 // script-src allows 'unsafe-inline' because the App Router inlines scripts,
 // including the theme script. The alternative, a nonce per request, would stop
@@ -36,7 +35,7 @@ const contentSecurityPolicy = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${vercelLive}`,
   `style-src 'self' 'unsafe-inline'${vercelLive}`,
-  `img-src 'self' data: blob: https://i.scdn.co${vercelLive}`,
+  `img-src 'self' data: blob:${vercelLive}`,
   "font-src 'self' data:",
   `connect-src 'self'${isPreview ? " https://vercel.live wss://ws-us3.pusher.com" : ""}`,
   `frame-src ${isPreview ? "https://vercel.live" : "'none'"}`,
@@ -110,6 +109,11 @@ const nextConfig: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=63072000" },
           { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
         ],
+      },
+      {
+        // The quiz's song lists are data, not pages for search results.
+        source: "/songs/:path*",
+        headers: [{ key: "X-Robots-Tag", value: "noindex" }],
       },
       {
         // /directory reads ?page= and ?q=, so Next renders it on every request

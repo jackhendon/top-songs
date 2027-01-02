@@ -4,7 +4,6 @@ import { possessive } from "@/lib/format";
 interface ArtistSchemaProps {
   artistName: string;
   artistSlug: string;
-  artistImage?: string | null;
   genres?: string[];
 }
 
@@ -17,7 +16,6 @@ const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "https://www.topsongs.io";
 export default function ArtistSchema({
   artistName,
   artistSlug,
-  artistImage,
   genres,
 }: ArtistSchemaProps) {
   const pageUrl = `${baseUrl}/artist/${artistSlug}`;
@@ -28,7 +26,6 @@ export default function ArtistSchema({
     name: artistName,
     url: pageUrl,
   };
-  if (artistImage) musicGroupSchema.image = artistImage;
   if (genres?.length) musicGroupSchema.genre = genres;
 
   const gameSchema: Record<string, unknown> = {
@@ -42,7 +39,6 @@ export default function ArtistSchema({
     description: `Guess ${possessive(artistName)} ten most-streamed songs on Spotify, ranked by estimated total streams.`,
     isAccessibleForFree: true,
   };
-  if (artistImage) gameSchema.image = artistImage;
 
   return (
     <>

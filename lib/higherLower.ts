@@ -1,3 +1,4 @@
+import detailsJson from "@/data/artist-details.json";
 import scenesJson from "@/data/artist-scenes.json";
 import { getArtistSnapshot, INDEXABLE_SLUGS } from "./artistSnapshot";
 
@@ -13,8 +14,9 @@ import { getArtistSnapshot, INDEXABLE_SLUGS } from "./artistSnapshot";
  * 1. The two tracks must be between 1.2 and 3 times apart. Only 55% of random
  *    pairs are; the rest are near-ties or blowouts. Filtering lifts it to 80%.
  * 2. Tracks must be ones people know. A stream floor alone still let in pairs
- *    like "Morad - Sigue" against "Tainy - Adicto", so the artist also needs a
- *    big following.
+ *    like "Morad - Sigue" against "Tainy - Adicto", so the artist must
+ *    also be marked wellKnown in data/artist-details.json. Those are the
+ *    artists with a big following, and the list is kept by hand.
  * 3. A run stays inside one music scene. Even with both floors, 39% of pairs
  *    mixed scenes, such as Arctic Monkeys against Bad Bunny, which is a guess
  *    for most players whichever side they know. Scenes are in
@@ -22,10 +24,14 @@ import { getArtistSnapshot, INDEXABLE_SLUGS } from "./artistSnapshot";
  */
 
 const MIN_STREAMS = 300_000_000;
-const MIN_ARTIST_FOLLOWERS = 10_000_000;
 
 /** The scene used by the daily and by an unlimited run that asks for nothing else. */
 const DEFAULT_SCENE = "anglo";
+
+const DETAILS = detailsJson as unknown as Record<
+  string,
+  { wellKnown?: boolean }
+>;
 
 const SCENES = scenesJson as unknown as {
   genreScenes: Record<string, string>;
@@ -58,7 +64,6 @@ export interface HLTrack {
   artistSlug: string;
   streams: number;
   scene: string;
-  imageUrl?: string;
 }
 
 /**
@@ -79,7 +84,7 @@ function buildAllPools(): Map<string, HLTrack[]> {
   for (const slug of INDEXABLE_SLUGS) {
     const record = getArtistSnapshot(slug);
     if (!record?.topTen) continue;
-    if ((record.followers ?? 0) < MIN_ARTIST_FOLLOWERS) continue;
+    if (!DETAILS[slug]?.wellKnown) continue;
 
     const artistsScene = artistScene(slug, record.genres ?? []);
     // "excluded" keeps an artist out entirely, for example a duplicate entry.
@@ -94,7 +99,6 @@ function buildAllPools(): Map<string, HLTrack[]> {
         artistSlug: slug,
         streams: track.totalStreams,
         scene: artistsScene,
-        imageUrl: record.imageUrl ?? undefined,
       });
       pools.set(artistsScene, bucket);
     }

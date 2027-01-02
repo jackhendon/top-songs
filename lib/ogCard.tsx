@@ -89,8 +89,8 @@ export async function renderOgCard(props: {
   title: string;
   subtitle: string;
   visual?: React.ReactNode;
-  /** Round image on the right, such as the artist's photo. */
-  imageUrl?: string;
+  /** Shown in a circle on the right, for an artist's card. */
+  initials?: string;
 }): Promise<ImageResponse> {
   const fonts = await loadFonts();
 
@@ -163,18 +163,25 @@ export async function renderOgCard(props: {
               {props.subtitle}
             </span>
           </div>
-          {props.imageUrl && (
-            <img
-              src={props.imageUrl}
-              width={260}
-              height={260}
-              alt=""
+          {props.initials && (
+            <div
               style={{
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                width: 260,
+                height: 260,
                 borderRadius: 130,
                 border: `6px solid ${COLORS.accent}`,
-                objectFit: "cover",
+                background: COLORS.card,
+                color: COLORS.accent,
+                fontSize: 110,
+                fontWeight: 800,
+                letterSpacing: -4,
               }}
-            />
+            >
+              {props.initials}
+            </div>
           )}
         </div>
 

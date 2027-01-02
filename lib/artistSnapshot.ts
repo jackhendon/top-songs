@@ -14,9 +14,9 @@ export function getArtistSnapshot(slug: string): ArtistSnapshot | undefined {
  * page. Two cases are left out:
  *
  * - `error`: no Kworb page, so no tracks or stream counts.
- * - `exactMatch === false`: Spotify's search returned a different artist. For
- *   example /artist/v found Vybz Kartel. The page still plays, but stays out of
- *   search results until the match is fixed in data/artist-overrides.json.
+ * - `exactMatch === false`: the ID we have is for a different artist. For
+ *   example /artist/cro has Crowbar's. The page still plays, but stays out of
+ *   search results until the ID is fixed in data/artist-details.json.
  */
 export function hasStats(
   record: ArtistSnapshot | undefined,
@@ -42,7 +42,7 @@ const KNOWN_SLUG_SET = new Set(SNAPSHOT_SLUGS);
 
 /**
  * Whether we have this slug at all. Used to turn away unknown slugs before any
- * network call, so a made-up URL cannot trigger a Spotify lookup.
+ * work, so a made-up URL costs nothing.
  */
 export function isKnownArtistSlug(slug: string): boolean {
   return KNOWN_SLUG_SET.has(slug);

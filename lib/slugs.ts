@@ -209,8 +209,7 @@ const nameToSlug = Object.fromEntries(
 );
 
 // Every artist, keyed by slug, so we never have to guess a name from its slug.
-// Guessing loses accents and ampersands and sends the wrong name to Spotify:
-// "jo" found Elton John instead of Jão.
+// Guessing loses accents and ampersands: "jo" is Jão.
 const directoryNameBySlug: Record<string, string> = Object.fromEntries(
   AUTOCOMPLETE_ARTISTS.filter((a) => a.slug).map((a) => [a.slug, a.name]),
 );

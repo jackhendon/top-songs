@@ -1,6 +1,6 @@
 import { getArtistSnapshot, hasStats, isKnownArtistSlug } from "@/lib/artistSnapshot";
 import { formatStreams, possessive } from "@/lib/format";
-import { spotifyImage } from "@/lib/format";
+import { artistInitials } from "@/lib/artistBadge";
 import { QuizSlots, renderOgCard } from "@/lib/ogCard";
 
 /**
@@ -17,21 +17,6 @@ import { QuizSlots, renderOgCard } from "@/lib/ogCard";
 const LATIN = /^[\u0000-\u024F\u2010-\u2019]*$/;
 
 const CACHE = "public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400";
-
-/** The artist photo as a data URL, or undefined if Spotify's CDN fails. */
-async function loadImage(url?: string | null): Promise<string | undefined> {
-  if (!url) return undefined;
-  try {
-    const res = await fetch(spotifyImage(url, 320) ?? url, { signal: AbortSignal.timeout(3000) });
-    if (!res.ok) return undefined;
-    const type = res.headers.get("content-type") ?? "image/jpeg";
-    const bytes = Buffer.from(await res.arrayBuffer());
-    return `data:${type};base64,${bytes.toString("base64")}`;
-  } catch {
-    // Show the image without the photo rather than fail.
-    return undefined;
-  }
-}
 
 export async function GET(
   _request: Request,
@@ -56,7 +41,7 @@ export async function GET(
     eyebrow: "Top 10 quiz",
     title: `Can you name ${possessive(name)} top 10 songs?`,
     subtitle,
-    imageUrl: await loadImage(record?.imageUrl),
+    initials: artistInitials(name),
     visual: <QuizSlots />,
   });
 

@@ -3,11 +3,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useGameStore } from "@/lib/gameStore";
-import { ArtistData } from "@/lib/types";
+import { fetchSongs } from "@/lib/songList";
 import { trackError } from "@/lib/analytics";
-import { spotifyImage } from "@/lib/format";
 import Header from "@/components/Header";
 import GameBoard from "@/components/GameBoard";
+import ArtistBadge from "@/components/ArtistBadge";
 
 import Link from "next/link";
 import { Music2 } from "lucide-react";
@@ -16,7 +16,6 @@ import Footer from "@/components/Footer";
 interface ArtistGameProps {
   artistName: string;
   artistId: string;
-  artistImage?: string;
   slug: string;
   /**
    * Passed in from the server, because looking them up needs the 3 MB
@@ -29,7 +28,6 @@ interface ArtistGameProps {
 export default function ArtistGame({
   artistName,
   artistId,
-  artistImage,
   slug,
   relatedArtists,
   children,
@@ -41,36 +39,15 @@ export default function ArtistGame({
 
   const { resetGame } = useGameStore();
 
-  // Shown at 40px, so ask Spotify for the 160px file, not the 640px one.
-  const artistImageUrl = spotifyImage(artistImage);
-
   const fetchAndStart = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      // artistId comes from the snapshot, so the game gets the same artist as
-      // the page, not the result of a fresh name search.
-      const query = artistId
-        ? `name=${encodeURIComponent(artistName)}&id=${encodeURIComponent(artistId)}`
-        : `name=${encodeURIComponent(artistName)}`;
-      const response = await fetch(`/api/artist?${query}`);
-
-      if (!response.ok) {
-        const errorData = await response.json();
-        throw new Error(errorData.error || "Failed to fetch artist data");
-      }
-
-      const data: ArtistData = await response.json();
-      const { startGame } = useGameStore.getState();
-
-      startGame(
-        data.artistName,
-        data.artistId,
-        data.imageUrl,
-        data.songs,
-        data.topTen,
-      );
+      const songs = await fetchSongs(slug);
+      useGameStore
+        .getState()
+        .startGame(artistName, artistId, songs, songs.slice(0, 10));
 
       // No artist_search here. Landing on an artist page is not a search.
       // startGame sends quiz_loaded.
@@ -81,7 +58,7 @@ export default function ArtistGame({
       setError(message);
       setLoading(false);
     }
-  }, [artistName, artistId]);
+  }, [artistName, artistId, slug]);
 
   useEffect(() => {
     if (hasFetched.current) return;
@@ -124,18 +101,7 @@ export default function ArtistGame({
           <div className="space-y-3">
             {/* Artist header skeleton with real data from server */}
             <div className="flex items-center gap-3 px-1">
-              {artistImage ? (
-                <img
-                  src={artistImageUrl}
-                  alt={artistName}
-                  width={40}
-                  height={40}
-                  className="w-10 h-10 rounded-full object-cover shrink-0"
-                  style={{ border: '2px solid var(--raw-card-border)' }}
-                />
-              ) : (
-                <div className="w-10 h-10 rounded-full bg-bg-tertiary animate-pulse shrink-0" />
-              )}
+              <ArtistBadge name={artistName} />
               <div className="flex-1 min-w-0">
                 <div className="flex items-center gap-1.5">
                   <Music2 className="w-3.5 h-3.5 text-mustard dark:text-mint shrink-0" />

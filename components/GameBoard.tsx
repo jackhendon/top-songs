@@ -13,9 +13,10 @@ import {
 import { compareToChallenge, readChallenge, type Challenge } from "@/lib/challenge";
 import ChallengeBanner from "./ChallengeBanner";
 import { useHydrated } from "@/lib/useHydrated";
-import { formatTime, possessive, pluralize, spotifyImage } from "@/lib/format";
+import { formatTime, possessive, pluralize } from "@/lib/format";
 import { buildQuizShare, shareResult } from "@/lib/share";
 import { Check, Clock, ExternalLink, Flag, Hash, Lightbulb, Music2, RotateCcw, Share2, TrendingUp, Trophy } from "lucide-react";
+import ArtistBadge from "./ArtistBadge";
 import SlotCard from "./SlotCard";
 import OverflowList from "./OverflowList";
 import GuessInput from "./GuessInput";
@@ -36,7 +37,6 @@ export default function GameBoard({
   const {
     artistName,
     artistId,
-    artistImage,
     topTen,
     revealedIndices,
     guessedIndices,
@@ -130,8 +130,6 @@ export default function GameBoard({
   };
 
   const kworbUrl = `https://kworb.net/spotify/artist/${artistId}_songs.html`;
-  // Shown at 40px, so ask Spotify for the 160px file, not the 640px one.
-  const artistImageUrl = spotifyImage(artistImage);
 
   return (
     <div className="space-y-3">
@@ -146,16 +144,7 @@ export default function GameBoard({
 
       {/* Artist header */}
       <div className="flex items-center gap-3 px-1">
-        {artistImage && (
-          <img
-            src={artistImageUrl}
-            alt={artistName}
-            width={40}
-            height={40}
-            className="w-10 h-10 rounded-full object-cover shrink-0"
-            style={{ border: "2px solid var(--raw-card-border)" }}
-          />
-        )}
+        <ArtistBadge name={artistName} />
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5">
             <Music2 className="w-3.5 h-3.5 text-mustard dark:text-mint shrink-0" />

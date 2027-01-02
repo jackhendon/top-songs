@@ -48,7 +48,7 @@ use them to decide someone is human, and never as a completion denominator.
 | `hl_loaded` | /daily or /higher-lower ready | `mode` (`daily`, `unlimited`), `puzzle_number`, `already_played` |
 | `share_arrival` | A page opened from a shared result link (`?ref=share`) | `landing_path`, `challenge_score` (the sender's score, from `?s=`; absent on older links) |
 | `profile_view` | /profile opened | `games_played` |
-| `error` | A failed fetch, including 429s | `error_type`, `error_message`, context |
+| `error` | A failed fetch, including 429s, or a search for an artist we do not have | `error_type`, `error_message`, context |
 
 ### Events that need a real action
 

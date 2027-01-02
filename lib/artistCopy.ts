@@ -1,6 +1,6 @@
-import type { ArtistSnapshot, SnapshotTrack } from "./types";
+import type { ArtistSnapshot, Song } from "./types";
 import { ARTIST_BIOS } from "./artistBios";
-import { formatFollowers, formatStreams, possessive } from "./format";
+import { formatStreams, possessive } from "./format";
 
 /**
  * Writes the text on each artist page.
@@ -63,12 +63,11 @@ function listGenres(genres: string[], limit = 3): string {
 export interface ArtistFacts {
   name: string;
   slug: string;
-  topTen: SnapshotTrack[];
-  biggest: SnapshotTrack;
-  smallest: SnapshotTrack;
+  topTen: Song[];
+  biggest: Song;
+  smallest: Song;
   totalTopTen: number;
   catalogueSize: number;
-  followers: number | null;
   genres: string[];
   /** How many tracks we hold. Ten for all but a few artists. */
   trackCount: number;
@@ -98,7 +97,6 @@ export function deriveFacts(record: ArtistSnapshot): ArtistFacts | null {
     totalTopTen,
     trackCount: topTen.length,
     catalogueSize: record.catalogueSize ?? topTen.length,
-    followers: record.followers ?? null,
     genres: record.genres ?? [],
     dominance: smallest.totalStreams
       ? biggest.totalStreams / smallest.totalStreams
@@ -112,7 +110,7 @@ export function deriveFacts(record: ArtistSnapshot): ArtistFacts | null {
 // --- "About" ---
 
 export function aboutParagraph(facts: ArtistFacts): string {
-  const { name, slug, genres, followers, catalogueSize, trackCount } = facts;
+  const { name, slug, genres, catalogueSize, trackCount } = facts;
   const many = trackCount === 10 ? "ten" : `${trackCount}`;
   const hand = ARTIST_BIOS[slug];
 
@@ -138,7 +136,7 @@ export function aboutParagraph(facts: ArtistFacts): string {
       pick(
         [
           `${name} has a streaming catalogue big enough that naming the ${many} most-played tracks is harder than it sounds.`,
-          `Spotify lists no genre tags for ${name}, so the streaming figures are the best guide to which songs caught on.`,
+          `We have no genre tags for ${name}, so the streaming figures are the best guide to which songs caught on.`,
           `The ${many} biggest ${name} tracks on Spotify are decided by streaming figures alone, which is not the same as the best known.`,
         ],
         slug,
@@ -157,12 +155,6 @@ export function aboutParagraph(facts: ArtistFacts): string {
   } else {
     sentences.push(
       `Only ${catalogueSize} tracks are tracked on Spotify, which makes the top ${many} a large share of the whole catalogue.`,
-    );
-  }
-
-  if (followers) {
-    sentences.push(
-      `${formatFollowers(followers)} people follow ${name} on Spotify.`,
     );
   }
 
@@ -329,7 +321,7 @@ export interface FaqEntry {
 }
 
 export function buildFaq(facts: ArtistFacts): FaqEntry[] {
-  const { name, biggest, topTen, totalTopTen, catalogueSize, followers, trackCount } =
+  const { name, biggest, topTen, totalTopTen, catalogueSize, trackCount } =
     facts;
   const many = trackCount === 10 ? "ten" : `${trackCount}`;
 
@@ -354,16 +346,9 @@ export function buildFaq(facts: ArtistFacts): FaqEntry[] {
     },
   ];
 
-  if (followers) {
-    entries.push({
-      question: `How many followers does ${name} have on Spotify?`,
-      answer: `${name} has ${followers.toLocaleString("en-GB")} followers on Spotify.`,
-    });
-  }
-
   entries.push({
     question: `Where does this ${name} streaming data come from?`,
-    answer: `Stream counts come from Kworb.net, which aggregates public Spotify chart data. Artist details and follower counts come from the Spotify API. Figures are refreshed periodically, so they lag live Spotify counts slightly.`,
+    answer: `Stream counts come from Kworb.net, which aggregates public Spotify chart data. Figures are refreshed every week, so they lag live Spotify counts slightly.`,
   });
 
   return entries;
