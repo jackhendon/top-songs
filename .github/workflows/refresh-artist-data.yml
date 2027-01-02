@@ -1,7 +1,7 @@
 name: Refresh artist data
 
-# Artist pages render from the committed snapshot and only change on deploy,
-# so this job refreshes the snapshot and pushes it, which triggers a deploy.
+# Artist pages and quizzes use the committed data and only change on deploy,
+# so this job refreshes the data and pushes it, which triggers a deploy.
 #
 # Weekly, not daily. Kworb has no API and a full crawl is about 3,000
 # requests, and stream counts do not change much in a day.
@@ -45,27 +45,19 @@ jobs:
       - name: Keep a copy of the current snapshot to compare against
         run: cp data/artist-snapshot.json /tmp/artist-snapshot-before.json
 
-      - name: Crawl Spotify and Kworb
-        env:
-          SPOTIFY_CLIENT_ID: ${{ secrets.SPOTIFY_CLIENT_ID }}
-          SPOTIFY_CLIENT_SECRET: ${{ secrets.SPOTIFY_CLIENT_SECRET }}
+      - name: Crawl Kworb
         # --force fetches every artist again. Without it the script skips
         # artists it already has.
         run: node scripts/build-artist-snapshot.mjs --force
 
       - name: Refuse to ship a failed crawl
-        # The crawl records failures per artist instead of stopping, so a
-        # Spotify or Kworb outage still looks like success. This check stops
-        # a snapshot that has lost too many artists from being deployed.
+        # The crawl keeps old figures for an artist it cannot fetch instead of
+        # stopping, so a Kworb outage still looks like success. This check
+        # stops a crawl that missed too many artists from being deployed.
         run: |
           node scripts/check-snapshot-health.mjs \
             /tmp/artist-snapshot-before.json \
             data/artist-snapshot.json
-
-      - name: Recompute related artists
-        # Uses the new snapshot's genres and follower counts, so it runs after
-        # the crawl.
-        run: node scripts/build-related-artists.mjs
 
       - name: Check the site still builds with the new data
         env:
@@ -77,19 +69,19 @@ jobs:
 
       - name: Commit and push
         run: |
-          if git diff --quiet -- data/; then
+          git add data/ public/
+          if git diff --cached --quiet; then
             echo "No data changed. Nothing to commit."
             exit 0
           fi
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/
           git commit -m "Refresh artist data
 
-          Automated weekly crawl of Spotify and Kworb. Stream counts on
-          /artist/[slug] only change on deploy, because the page renders from
-          this committed snapshot rather than fetching per request."
+          Automated weekly crawl of Kworb. Stream counts on the site only
+          change on deploy, because pages and quizzes use these committed
+          files."
           git push
 
       - name: Close any open alert
@@ -97,17 +89,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          .github/scripts/refresh-alert.sh close \
+          .github/scripts/alert-issue.sh close \
             "Fixed: the refresh succeeded in ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}."
 
       - name: Raise an alert
         # Runs when any step fails: the crawl, the health check, the build or
-        # the push.
-        if: failure()
+        # the push. A run that hits the time limit counts as cancelled.
+        if: failure() || cancelled()
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          .github/scripts/refresh-alert.sh open \
+          .github/scripts/alert-issue.sh open \
             "Weekly artist data refresh failed" \
             "The weekly artist data refresh failed on $(date -u +%Y-%m-%d), so the site is still serving the previous snapshot. Nothing was deployed.
 

@@ -1,0 +1,54 @@
+name: Check the live site
+
+# Opens an issue when the live site is down or broken, and closes it when the
+# site is back. GitHub often starts scheduled runs late, sometimes by hours, so
+# this is a backstop and not a fast alarm.
+
+on:
+  schedule:
+    # Away from the hour, when GitHub's schedule is busiest.
+    - cron: "7,37 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: check-site
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ALERT_LABEL: site-down-alert
+      ALERT_ONCE: "true"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Check the site
+        id: site
+        # The issue is the alert, so the run itself stays green. Otherwise
+        # GitHub would also email about every failed run.
+        continue-on-error: true
+        run: node scripts/check-site.mjs
+
+      - name: Close any open alert
+        if: steps.site.outcome == 'success'
+        run: .github/scripts/alert-issue.sh close "The site passes its checks again."
+
+      - name: Raise an alert
+        if: steps.site.outcome == 'failure'
+        env:
+          REPORT: ${{ steps.site.outputs.report }}
+        run: |
+          .github/scripts/alert-issue.sh open \
+            "The live site is failing its checks" \
+            "$REPORT
+
+          Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+          This issue closes itself when the checks pass again."

@@ -1,19 +1,20 @@
 #!/usr/bin/env bash
-# Opens, updates or closes the single "data refresh" alert issue.
+# Opens, updates or closes an alert issue.
 #
-#   refresh-alert.sh open  "<title>" "<body>"
-#   refresh-alert.sh close "<comment>"
+#   alert-issue.sh open  "<title>" "<body>"
+#   alert-issue.sh close "<comment>"
 #
-# Only one alert issue is open at a time. Another failure adds a comment to
-# it, and the next good run closes it. The issue mentions the repo owner, so
+# ALERT_LABEL says which alert it is. Only one issue per label is open at a
+# time, and the next good run closes it. Another failure adds a comment to it,
+# unless ALERT_ONCE is "true", for checks that run many times a day. The issue mentions the repo owner, so
 # they get an email and a GitHub notification.
 set -euo pipefail
 
-LABEL="data-refresh-alert"
+LABEL="${ALERT_LABEL:-data-refresh-alert}"
 REPO="${GITHUB_REPOSITORY:?}"
 
 gh label create "$LABEL" --repo "$REPO" --color B60205 \
-  --description "The weekly artist data refresh needs attention" 2>/dev/null || true
+  --description "Automatic alert: something needs attention" 2>/dev/null || true
 
 existing=$(gh issue list --repo "$REPO" --label "$LABEL" --state open \
   --json number --jq '.[0].number // empty')
@@ -22,7 +23,9 @@ case "$1" in
   open)
     title="$2"
     body="$3"
-    if [ -n "$existing" ]; then
+    if [ -n "$existing" ] && [ "${ALERT_ONCE:-}" = "true" ]; then
+      echo "#$existing is already open"
+    elif [ -n "$existing" ]; then
       gh issue comment "$existing" --repo "$REPO" --body "$body"
       echo "Commented on #$existing"
     else
