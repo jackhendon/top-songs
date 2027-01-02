@@ -23,7 +23,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import * as cheerio from "cheerio";
+import { parseKworbSongs } from "../lib/kworb.mjs";
 
 // import.meta.dirname needs Node 20.11+; this form works everywhere.
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -196,14 +196,6 @@ async function resolveById(spotifyId) {
 
 // --- Kworb ---
 
-function parseStreamCount(text) {
-  if (!text || !text.trim()) return 0;
-  const cleaned = text.replace(/[,\s]/g, "");
-  if (!/^\d+(\.\d+)?$/.test(cleaned)) return 0;
-  const n = parseFloat(cleaned);
-  return Number.isNaN(n) ? 0 : Math.floor(n);
-}
-
 async function fetchSongs(spotifyId) {
   const res = await fetchWithRetry(
     `https://kworb.net/spotify/artist/${spotifyId}_songs.html`,
@@ -213,38 +205,13 @@ async function fetchSongs(spotifyId) {
   if (res.status === 404) return { notFound: true, songs: [] };
   if (!res.ok) throw new Error(`Kworb ${res.status}`);
 
-  const $ = cheerio.load(await res.text());
-  const table = $("table.addpos.sortable");
-  if (!table.length) throw new Error("no song table on Kworb page");
+  const parsed = parseKworbSongs(await res.text());
+  if (!parsed) throw new Error("no song table on Kworb page");
 
-  const songs = [];
-  table.find("tbody tr").each((_, row) => {
-    const cells = $(row).find("td");
-    if (cells.length < 2) return;
-
-    let title = "";
-    const streams = [];
-    cells.each((__, cell) => {
-      const $cell = $(cell);
-      const link = $cell.find("a");
-      if (link.length) {
-        if (!title) title = link.text().trim();
-      // Skip the title cell. The row takes the largest number it finds, so a
-      // title made of digits, like Slipknot's "742617000027", would be read as
-      // 742 billion streams. The real record is about 4.5 billion.
-        return;
-      }
-      const parsed = parseStreamCount($cell.text().trim());
-      if (parsed > 0) streams.push(parsed);
-    });
-
-    if (title && streams.length) {
-      const sorted = [...streams].sort((a, b) => b - a);
-      songs.push({ title, totalStreams: sorted[0] ?? 0 });
-    }
-  });
-
-  songs.sort((a, b) => b.totalStreams - a.totalStreams);
+  const songs = parsed.map(({ title, totalStreams }) => ({
+    title,
+    totalStreams,
+  }));
   return { notFound: false, songs };
 }
 
